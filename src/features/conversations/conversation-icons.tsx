@@ -180,6 +180,20 @@ export function CopyIcon({ className }: IconProps) {
   );
 }
 
+export function ShareIcon({ className }: IconProps) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+      <path
+        d="M8 9.8V2.6m0 0L5.4 5.2M8 2.6l2.6 2.6M3.4 8.6v3.6c0 .7.5 1.2 1.2 1.2h6.8c.7 0 1.2-.5 1.2-1.2V8.6"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ThumbUpIcon({ className }: IconProps) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>

@@ -26,30 +26,27 @@ function submitState(): WorkspaceSessionState {
       status: "pending",
       blocks: [],
       sourceIds: [],
-      followUps: [],
     },
   });
 }
 
 describe("workspaceSessionReducer", () => {
-  it("ignores stale token events from a previous operation", () => {
-    const pending = submitState();
-    const stale = workspaceSessionReducer(pending, {
-      type: "token",
+  it("ignores progress from a previous operation", () => {
+    const stale = workspaceSessionReducer(submitState(), {
+      type: "progress",
       operationId: "0",
-      delta: "stale",
+      step: "checking",
     });
     const live = workspaceSessionReducer(stale, {
-      type: "token",
+      type: "progress",
       operationId: "1",
-      delta: "Heads of income",
+      step: "searching",
     });
-    const assistant = live.conversations[0]?.turns[1] as AssistantTurn;
 
-    expect(assistant.status).toBe("streaming");
-    expect(assistant.blocks[0]).toMatchObject({
-      type: "paragraph",
-      text: "Heads of income",
+    expect(stale.conversations[0]?.turns[1]).not.toHaveProperty("step");
+    expect(live.conversations[0]?.turns[1]).toMatchObject({
+      status: "pending",
+      step: "searching",
     });
   });
 
@@ -83,7 +80,6 @@ describe("workspaceSessionReducer", () => {
         status: "pending",
         blocks: [],
         sourceIds: [],
-        followUps: [],
       },
     });
 
@@ -95,7 +91,7 @@ describe("workspaceSessionReducer", () => {
     expect(attemptedResubmit).toBe(afterError);
   });
 
-  it("allows a retry after a proven pre-acceptance failure", () => {
+  it("allows a retry after a retryable failure", () => {
     const afterError = workspaceSessionReducer(submitState(), {
       type: "error",
       operationId: "1",
@@ -119,22 +115,31 @@ describe("workspaceSessionReducer", () => {
         status: "pending",
         blocks: [],
         sourceIds: [],
-        followUps: [],
       },
     });
 
     expect(afterError.blockedConversationIds.c1).toBeUndefined();
     expect(retried.operationId).toBe("2");
-    expect(retried.conversations[0]?.turns).toHaveLength(4);
+    // The same question again replaces the failed attempt.
+    expect(retried.conversations[0]?.turns.map((turn) => turn.id)).toEqual([
+      "u2",
+      "a2",
+    ]);
+  });
+
+  it("does not block a conversation left while its answer was pending", () => {
+    const left = workspaceSessionReducer(submitState(), {
+      type: "new-conversation",
+    });
+    const assistant = left.conversations[0]?.turns[1] as AssistantTurn;
+
+    expect(assistant.status).toBe("error");
+    expect(assistant.retryable).toBe(true);
+    expect(left.blockedConversationIds).toEqual({});
   });
 
   it("applies a final mapped answer onto the in-flight turn", () => {
-    const streaming = workspaceSessionReducer(submitState(), {
-      type: "token",
-      operationId: "1",
-      delta: "Hello",
-    });
-    const final = workspaceSessionReducer(streaming, {
+    const final = workspaceSessionReducer(submitState(), {
       type: "final",
       operationId: "1",
       payload: {
@@ -142,15 +147,14 @@ describe("workspaceSessionReducer", () => {
         blocks: [{ type: "paragraph", text: "Hello — ask whenever you are ready." }],
         sources: [],
         sourceIds: [],
-        sourceProvenance: "none",
-        followUps: [],
+        notices: [],
+        partial: false,
         operationId: "op-1",
       },
     });
     const assistant = final.conversations[0]?.turns[1] as AssistantTurn;
 
     expect(assistant.status).toBe("grounded");
-    expect(assistant.sourceProvenance).toBe("none");
     expect(assistant.publicOperationId).toBe("op-1");
     expect(final.operationId).toBeNull();
   });
@@ -164,8 +168,8 @@ describe("workspaceSessionReducer", () => {
         blocks: [{ type: "paragraph", text: "Hello — ask whenever you are ready." }],
         sources: [],
         sourceIds: [],
-        sourceProvenance: "none",
-        followUps: [],
+        notices: [],
+        partial: false,
       },
     });
     const assistant = final.conversations[0]?.turns[1] as AssistantTurn;

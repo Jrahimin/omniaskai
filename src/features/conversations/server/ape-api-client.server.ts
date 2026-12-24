@@ -8,7 +8,9 @@ import { logApeHttpFailure, logApeUpstreamFailure } from "./ape-upstream-log";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const APE_REQUEST_TIMEOUT_MS = 120_000;
+// The one limit on a turn: longer than the platform's own 120s, so an answer
+// finishing at its limit still arrives.
+export const APE_REQUEST_TIMEOUT_MS = 150_000;
 
 function apeRequestSignal(signal?: AbortSignal): AbortSignal {
   if (typeof AbortSignal.timeout !== "function") {

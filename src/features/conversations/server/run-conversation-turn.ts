@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-import type { ConversationTurnFinal } from "../conversation";
+import type { AnswerStep, ConversationTurnFinal } from "../conversation";
 import { readDecodedSse } from "../conversation-sse";
 import { mapApeDoneToFinal } from "./ape-to-omni-mapper";
 import {
+  answerStepFrom,
   asApeDoneEvent,
   tokenDeltaFrom,
 } from "./ape-stream-events";
 import { logApeHttpFailure } from "./ape-upstream-log";
-import { STREAM_DEADLINE_MS } from "./conversation-turn-persistence";
 
 export const CONVERSATION_TURN_ERROR_CODES = [
   "retryable",
@@ -26,7 +26,7 @@ export type ConversationTurnErrorData = {
 
 export type ConversationTurnClientEvent =
   | { event: "conversation"; data: { continuationToken: string } }
-  | { event: "token"; data: { delta: string } }
+  | { event: "progress"; data: { step: AnswerStep } }
   | { event: "final"; data: ConversationTurnFinal }
   | { event: "error"; data: ConversationTurnErrorData };
 
@@ -76,52 +76,40 @@ export type RunConversationTurnInput = {
 export async function runConversationTurn(
   input: RunConversationTurnInput,
 ): Promise<void> {
-  const combinedSignal = combineSignals(input.signal, STREAM_DEADLINE_MS);
   let apeConversationId = input.apeConversationId;
-  let createdThisTurn = false;
+
+  // A stopped or failed turn is recorded and the conversation stays usable.
+  // Only `block` ends it, when the platform no longer has the conversation.
+  async function fail(state: "failed" | "unknown", { block = false } = {}) {
+    await input.lifecycle?.persistFailed?.({
+      state,
+      blockConversation: block,
+    });
+
+    if (!input.signal.aborted) {
+      input.emit(block ? startNewError() : retryableError());
+    }
+  }
 
   if (!apeConversationId) {
     try {
       apeConversationId = await input.gateway.createConversation(
         input.projectId,
-        combinedSignal,
+        input.signal,
       );
     } catch {
-      if (input.signal.aborted || combinedSignal.aborted) {
-        await input.lifecycle?.persistFailed?.({
-          state: "unknown",
-          blockConversation: true,
-        });
-        return;
-      }
-
-      await input.lifecycle?.persistFailed?.({
-        state: "failed",
-        blockConversation: false,
-      });
-      input.emit(retryableError());
-      return;
+      apeConversationId = undefined;
     }
 
     if (!apeConversationId) {
-      await input.lifecycle?.persistFailed?.({
-        state: "failed",
-        blockConversation: false,
-      });
-      input.emit(retryableError());
+      await fail(input.signal.aborted ? "unknown" : "failed");
       return;
     }
-
-    createdThisTurn = true;
 
     try {
       await input.lifecycle?.persistCreatedConversation?.(apeConversationId);
     } catch {
-      await input.lifecycle?.persistFailed?.({
-        state: "unknown",
-        blockConversation: true,
-      });
-      input.emit(startNewError());
+      await fail("unknown");
       return;
     }
   }
@@ -143,22 +131,10 @@ export async function runConversationTurn(
       input.projectId,
       apeConversationId,
       input.question,
-      combinedSignal,
+      input.signal,
     );
   } catch {
-    if (input.signal.aborted) {
-      await input.lifecycle?.persistFailed?.({
-        state: "unknown",
-        blockConversation: true,
-      });
-      return;
-    }
-
-    await input.lifecycle?.persistFailed?.({
-      state: "unknown",
-      blockConversation: true,
-    });
-    input.emit(startNewError());
+    await fail("unknown");
     return;
   }
 
@@ -167,11 +143,7 @@ export async function runConversationTurn(
       logApeHttpFailure("stream_message", response);
     }
 
-    await input.lifecycle?.persistFailed?.({
-      state: createdThisTurn ? "failed" : "unknown",
-      blockConversation: true,
-    });
-    input.emit(startNewError());
+    await fail("failed", { block: response.status === 404 });
     return;
   }
 
@@ -186,15 +158,20 @@ export async function runConversationTurn(
           return;
         }
 
-        if (frame.event === "token") {
-          const delta = tokenDeltaFrom(frame.data);
+        if (frame.event === "progress") {
+          const step = answerStepFrom(frame.data);
 
-          if (typeof delta !== "string") {
-            return;
+          if (step) {
+            input.emit({ event: "progress", data: { step } });
           }
 
-          content += delta;
-          input.emit({ event: "token", data: { delta } });
+          return;
+        }
+
+        // The platform sends the text once it is checked, just before `done`,
+        // so the browser only ever receives the finished answer.
+        if (frame.event === "token") {
+          content += tokenDeltaFrom(frame.data) ?? "";
           return;
         }
 
@@ -203,11 +180,7 @@ export async function runConversationTurn(
 
           if (!done || !content.trim()) {
             finished = true;
-            await input.lifecycle?.persistFailed?.({
-              state: "unknown",
-              blockConversation: true,
-            });
-            input.emit(startNewError());
+            await fail("unknown");
             return;
           }
 
@@ -230,41 +203,18 @@ export async function runConversationTurn(
 
         if (frame.event === "error") {
           finished = true;
-          await input.lifecycle?.persistFailed?.({
-            state: "unknown",
-            blockConversation: true,
-          });
-          input.emit(startNewError());
+          await fail("unknown");
         }
       },
-      combinedSignal,
+      input.signal,
     );
   } catch {
-    if (input.signal.aborted) {
-      await input.lifecycle?.persistFailed?.({
-        state: "unknown",
-        blockConversation: true,
-      });
-      return;
-    }
-
-    if (!finished) {
-      await input.lifecycle?.persistFailed?.({
-        state: "unknown",
-        blockConversation: true,
-      });
-      input.emit(startNewError());
-    }
-
-    return;
+    // A dropped connection, Stop or the deadline is recorded below.
   }
 
-  if (!finished && !input.signal.aborted) {
-    await input.lifecycle?.persistFailed?.({
-      state: "unknown",
-      blockConversation: true,
-    });
-    input.emit(startNewError());
+  // Also covers a read that ends quietly after Stop, so no turn stays running.
+  if (!finished) {
+    await fail("unknown");
   }
 }
 
@@ -280,12 +230,4 @@ function startNewError(): ConversationTurnClientEvent {
     event: "error",
     data: { retryable: false, code: "start_new" },
   };
-}
-
-function combineSignals(signal: AbortSignal, deadlineMs: number): AbortSignal {
-  if (typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function") {
-    return AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]);
-  }
-
-  return signal;
 }

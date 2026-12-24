@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import type { Locale } from "@/lib/locale/locale";
 
+import { AnswerRichText } from "./conversation-answer-text";
 import type { ConversationSource } from "./conversation";
 import { citationDisplayById } from "./conversation";
 import {
@@ -65,6 +66,7 @@ export function ConversationSourcePanel({
       : tab === "answer"
         ? copy.noSourcesInAnswer
         : copy.noSourcesInConversation;
+  const anySelected = sources.some((source) => source.id === selectedSourceId);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
 
   return (
@@ -109,7 +111,6 @@ export function ConversationSourcePanel({
               <div className="workspace-source-empty-visual" aria-hidden="true"><span /><span /><span /></div>
               <p className="workspace-source-empty-title">{locale === "bn" ? "উত্তরের পেছনের দলিল" : "The documents behind the answer"}</p>
               <p className="text-muted mt-1.5 text-[0.8rem] leading-relaxed">{locale === "bn" ? "প্রশ্নের পরে এখানে উদ্ধৃত অংশ দেখা যাবে। কোন দাবিটি কোথা থেকে এসেছে, খুলে মিলিয়ে নিন।" : "After you ask, cited passages appear here. Open one to trace a claim back to its document."}</p>
-              <p className="workspace-source-empty-foot">{locale === "bn" ? "প্রথমে একটি প্রশ্ন করুন ↗" : "Start with a question ↗"}</p>
             </div>
           ) : (
             <p className="text-muted px-1 py-3 text-[0.8rem] leading-relaxed">{empty}</p>
@@ -123,8 +124,11 @@ export function ConversationSourcePanel({
               const flashing = group.references.some(
                 (item) => item.id === flashingSourceId,
               );
+              // Show the first passage without a click.
+              const openByDefault =
+                selected || (!anySelected && groupIndex === 0);
               const expanded =
-                flashing || (opened[group.key] ?? selected);
+                flashing || (opened[group.key] ?? openByDefault);
 
               return (
                 <li
@@ -148,7 +152,7 @@ export function ConversationSourcePanel({
                     onToggle={() =>
                       setOpened((current) => ({
                         ...current,
-                        [group.key]: !(current[group.key] ?? selected),
+                        [group.key]: !(current[group.key] ?? openByDefault),
                       }))
                     }
                     onSelectSource={onSelectSource}
@@ -294,16 +298,18 @@ function SourceGroupCard({
         </div>
       </div>
       {expanded && active ? (
-        <SourceExcerpt copy={copy} source={active} />
+        <SourceExcerpt locale={locale} copy={copy} source={active} />
       ) : null}
     </article>
   );
 }
 
 function SourceExcerpt({
+  locale,
   copy,
   source,
 }: {
+  locale: Locale;
   copy: ConversationCopy;
   source: ConversationSource;
 }) {
@@ -313,19 +319,32 @@ function SourceExcerpt({
     href: source.href,
     fallbackTitle: copy.sourceFallbackTitle,
   });
-  const meta = [source.publisher, source.year, source.locator]
+  const meta = [
+    source.publisher,
+    source.edition,
+    source.publishedDate && formatSourceDate(source.publishedDate, locale),
+    source.page &&
+      copy.pageLabel.replace("{n}", formatLocalizedCount(source.page, locale)),
+  ]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <div className="mt-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-2 pl-9">
+      {source.retired ? (
+        <p className="mb-1 text-[0.78rem] font-semibold text-[#8a3a30]">{copy.sourceRetired}</p>
+      ) : null}
       {meta ? <p className="text-muted text-[0.78rem]">{meta}</p> : null}
       {presented.excerpt ? (
-        <p className="text-foreground mt-1 text-[0.9rem] leading-relaxed">
-          {presented.excerpt}
-        </p>
+        <div className="workspace-source-passage">
+          {/^\s*\|.+\|/m.test(presented.excerpt) ? (
+            <AnswerRichText text={presented.excerpt} />
+          ) : (
+            <p className="whitespace-pre-line">{presented.excerpt}</p>
+          )}
+        </div>
       ) : null}
-      {presented.excerptUnclear || presented.titleUnclear ? (
+      {presented.excerptUnclear ? (
         <p className="text-muted mt-1 text-[0.84rem] leading-relaxed">
           {copy.excerptUnclear}
         </p>
@@ -340,9 +359,18 @@ function SourceExcerpt({
           {copy.viewSource}
           <ExternalIcon className="size-3" />
         </a>
-      ) : (
-        <p className="text-muted mt-1.5 text-[0.72rem]">{copy.unavailable}</p>
-      )}
+      ) : null}
     </div>
   );
+}
+
+function formatSourceDate(value: string, locale: Locale): string {
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+        dateStyle: "medium",
+        timeZone: "UTC",
+      }).format(date);
 }

@@ -9,7 +9,7 @@ import {
   validateConversationTurnRequest,
 } from "@/features/conversations/server/stream-conversation-turn.server";
 
-export const maxDuration = 120;
+export const maxDuration = 150;
 export const dynamic = "force-dynamic";
 
 type RouteContext = {
@@ -23,8 +23,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { slug } = await context.params;
 
+  let topic;
+
   try {
-    const topic = await loadPublishedTopicExecution(slug);
+    topic = await loadPublishedTopicExecution(slug);
 
     if (!topic) {
       return Response.json({ error: true }, { status: 404 });
@@ -58,7 +60,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
       try {
         await streamTopicConversationTurn({
-          slug,
+          topic,
           question: parsed.question,
           continuationToken: parsed.continuationToken,
           signal: request.signal,
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         });
       } catch {
         enqueue(
-          'event: error\ndata: {"retryable":false,"code":"unavailable"}\n\n',
+          'event: error\ndata: {"retryable":true,"code":"unavailable"}\n\n',
         );
       } finally {
         controller.close();

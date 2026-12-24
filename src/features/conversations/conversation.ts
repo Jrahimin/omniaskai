@@ -1,46 +1,33 @@
 export type SourceKind = "knowledge" | "web";
 
-export type SourceProvenance =
-  | "knowledge"
-  | "web"
-  | "knowledge_and_web"
-  | "none";
-
 export type ConversationSource = {
   id: string;
   index: number;
   title: string;
-  shortLabel: string;
   publisher?: string;
-  year?: string;
-  locator?: string;
+  edition?: string;
+  /** ISO date, formatted for the reader's language when shown. */
+  publishedDate?: string;
+  page?: number;
+  retired?: boolean;
   excerpt?: string;
   href?: string;
   kind?: SourceKind;
 };
 
-export type AnswerListIcon =
-  | "briefcase"
-  | "wallet"
-  | "home"
-  | "trend"
-  | "book"
-  | "film";
-
-export type AnswerListItem = {
-  icon?: AnswerListIcon;
-  title: string;
-  body: string;
-  citationIds?: string[];
-};
-
 export type AnswerBlock =
   | { type: "paragraph"; text: string; citationIds?: string[] }
-  | { type: "heading"; text: string }
-  | { type: "list"; items: AnswerListItem[] }
-  | { type: "callout"; text: string }
-  | { type: "formula"; text: string }
   | { type: "insufficient"; title: string; body: string };
+
+/** What the platform is doing, in the order a reader sees it. */
+export const ANSWER_STEPS = [
+  "understanding",
+  "searching",
+  "writing",
+  "checking",
+] as const;
+
+export type AnswerStep = (typeof ANSWER_STEPS)[number];
 
 export type UserTurn = {
   id: string;
@@ -54,8 +41,7 @@ export type AssistantStatus =
   | "completed"
   | "insufficient"
   | "error"
-  | "pending"
-  | "streaming";
+  | "pending";
 
 export type AssistantTurn = {
   id: string;
@@ -63,8 +49,10 @@ export type AssistantTurn = {
   status: AssistantStatus;
   blocks: AnswerBlock[];
   sourceIds: string[];
-  followUps: string[];
-  sourceProvenance?: SourceProvenance;
+  /** Set while pending. */
+  step?: AnswerStep;
+  notices?: string[];
+  partial?: boolean;
   retryable?: boolean;
   publicOperationId?: string;
 };
@@ -86,8 +74,8 @@ export type ConversationTurnFinal = {
   blocks: AnswerBlock[];
   sources: ConversationSource[];
   sourceIds: string[];
-  sourceProvenance: SourceProvenance;
-  followUps: [];
+  notices: string[];
+  partial: boolean;
   operationId?: string;
 };
 
@@ -106,17 +94,13 @@ export function isUserTurn(turn: ConversationTurn): turn is UserTurn {
   return turn.role === "user";
 }
 
-export function isOpenAssistantTurn(turn: AssistantTurn): boolean {
-  return turn.status === "pending" || turn.status === "streaming";
-}
-
 export function getLatestAssistantTurn(
   turns: ConversationTurn[],
 ): AssistantTurn | undefined {
   for (let index = turns.length - 1; index >= 0; index -= 1) {
     const turn = turns[index];
 
-    if (turn && isAssistantTurn(turn) && !isOpenAssistantTurn(turn)) {
+    if (turn && isAssistantTurn(turn) && turn.status !== "pending") {
       return turn;
     }
   }
@@ -211,22 +195,11 @@ export function mergeConversationSources(
 
 export function collectAnswerText(turn: AssistantTurn): string {
   return turn.blocks
-    .map((block) => {
-      if (block.type === "paragraph" || block.type === "heading") {
-        return block.text;
-      }
-
-      if (block.type === "callout" || block.type === "formula") {
-        return block.text;
-      }
-
-      if (block.type === "insufficient") {
-        return [block.title, block.body].filter(Boolean).join("\n");
-      }
-
-      return block.items
-        .map((item) => `${item.title}. ${item.body}`)
-        .join("\n");
-    })
+    .map((block) =>
+      block.type === "paragraph"
+        ? block.text
+        : [block.title, block.body].filter(Boolean).join("\n"),
+    )
+    .concat(turn.notices ?? [])
     .join("\n\n");
 }

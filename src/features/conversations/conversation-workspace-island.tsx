@@ -65,7 +65,6 @@ export function ConversationWorkspaceIsland({
   const sourcesDialogRef = useRef<HTMLDialogElement>(null);
   const guideDialogRef = useRef<HTMLDialogElement>(null);
   const readingRef = useRef<HTMLElement>(null);
-  const followLatestRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const operationSeq = useRef(0);
 
@@ -139,19 +138,25 @@ export function ConversationWorkspaceIsland({
   );
   const turns = selectedConversation?.turns ?? EMPTY_TURNS;
 
+  const latestQuestionId = turns.filter(isUserTurn).at(-1)?.id;
+
+  // Keep the question at the top, so reading starts at the answer's first line.
   useEffect(() => {
     const reading = readingRef.current;
-    if (reading) {
-      if (turns.length === 0) {
-        reading.scrollTop = 0;
-      } else if (followLatestRef.current) {
-        reading.scrollTop = reading.scrollHeight;
-      }
-    }
-  }, [turns]);
-  const hasAnswer = turns.some(
-    (turn) => turn.role === "assistant" && turn.status !== "pending",
-  );
+    const question = latestQuestionId
+      ? reading?.querySelector(`[data-turn="${latestQuestionId}"]`)
+      : null;
+
+    reading?.scrollTo({
+      top: question
+        ? reading.scrollTop +
+          question.getBoundingClientRect().top -
+          reading.getBoundingClientRect().top -
+          12
+        : 0,
+    });
+  }, [latestQuestionId]);
+
   const activeAnswer = getActiveAssistantTurn(turns, activeAnswerId);
   const answerSources = sourcesForIds(
     session.sources,
@@ -229,7 +234,6 @@ export function ConversationWorkspaceIsland({
 
   function selectConversation(id: string) {
     abortActive();
-    followLatestRef.current = true;
     dispatch({ type: "select-conversation", conversationId: id });
     setActiveAnswerId(null);
     setSelectedSourceId(null);
@@ -240,7 +244,6 @@ export function ConversationWorkspaceIsland({
 
   function startNewConversation() {
     abortActive();
-    followLatestRef.current = true;
     dispatch({ type: "new-conversation" });
     setActiveAnswerId(null);
     setSelectedSourceId(null);
@@ -267,13 +270,11 @@ export function ConversationWorkspaceIsland({
     openSourcesPanel();
   }
 
-  function handleFollowUp(text: string) {
-    if (!conversationEnabled) {
-      return;
+  // Focusing on a phone would open the keyboard over the answer.
+  function focusComposer() {
+    if (window.matchMedia("(pointer: fine)").matches) {
+      document.getElementById("workspace-composer")?.focus();
     }
-
-    setDraft(text);
-    document.getElementById("workspace-composer")?.focus();
   }
 
   async function handleHelpful(answerId: string, value: "up" | "down") {
@@ -330,12 +331,8 @@ export function ConversationWorkspaceIsland({
   }
 
   function handleGuideExample(question: string) {
-    if (!conversationEnabled) {
-      return;
-    }
-
-    handleFollowUp(question);
     closeDialog(guideDialogRef);
+    handleSubmit(question);
   }
 
   function handleCopy(turn: AssistantTurn) {
@@ -347,6 +344,23 @@ export function ConversationWorkspaceIsland({
         setCopiedAnswerId((current) => (current === turn.id ? null : current));
       }, 1600);
     });
+  }
+
+  function handleShare(turn: AssistantTurn) {
+    const titles = groupSourcesByDocument(
+      sourcesForIds(session.sources, turn.sourceIds),
+    ).map((group) => group.title);
+    const text = [
+      collectAnswerText(turn),
+      titles.length > 0 ? `${copy.sources}: ${titles.join("; ")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    // Rejects when the reader closes the share menu, which needs no message.
+    navigator
+      .share({ title: identity.title, text, url: window.location.href })
+      .catch(() => undefined);
   }
 
   function handleStop() {
@@ -370,10 +384,12 @@ export function ConversationWorkspaceIsland({
     if (!draft.trim() && userTurn && isUserTurn(userTurn)) {
       setDraft(userTurn.text);
     }
+
+    focusComposer();
   }
 
-  function handleSubmit() {
-    const text = draft;
+  function handleSubmit(question?: string) {
+    const text = question ?? draft;
 
     if (
       !conversationEnabled ||
@@ -385,7 +401,6 @@ export function ConversationWorkspaceIsland({
     }
 
     abortActive();
-    followLatestRef.current = true;
     operationSeq.current += 1;
     const operationId = String(operationSeq.current);
     const abort = new AbortController();
@@ -410,10 +425,13 @@ export function ConversationWorkspaceIsland({
       status: "pending",
       blocks: [],
       sourceIds: [],
-      followUps: [],
     };
 
-    setDraft("");
+    if (question === undefined) {
+      setDraft("");
+    }
+
+    focusComposer();
     setActiveAnswerId(assistantId);
     dispatch({
       type: "submit",
@@ -444,7 +462,12 @@ export function ConversationWorkspaceIsland({
         );
 
         if (!response.ok) {
-          dispatch({ type: "error", operationId, retryable: true });
+          // 404 means the topic is no longer published.
+          dispatch({
+            type: "error",
+            operationId,
+            retryable: response.status !== 404,
+          });
           return;
         }
 
@@ -458,19 +481,14 @@ export function ConversationWorkspaceIsland({
                 continuationToken: token,
               });
             },
-            onToken: (delta) => {
-              dispatch({ type: "token", operationId, delta });
+            onProgress: (step) => {
+              dispatch({ type: "progress", operationId, step });
             },
             onFinal: (payload) => {
               dispatch({ type: "final", operationId, payload });
             },
-            onError: (retryableBeforeAcceptance) => {
-              dispatch({
-                type: "error",
-                operationId,
-                retryable:
-                  retryableBeforeAcceptance && continuationToken === undefined,
-              });
+            onError: (retryable) => {
+              dispatch({ type: "error", operationId, retryable });
             },
           },
           abort.signal,
@@ -480,7 +498,7 @@ export function ConversationWorkspaceIsland({
           return;
         }
 
-        dispatch({ type: "error", operationId, retryable: false });
+        dispatch({ type: "error", operationId, retryable: true });
       }
     })();
   }
@@ -536,12 +554,12 @@ export function ConversationWorkspaceIsland({
       <ConversationComposer
         copy={copy}
         placeholder={identity.composerPlaceholder}
+        disclaimer={opening.disclaimer}
         value={draft}
         disabled={!conversationEnabled || activeConversationBlocked}
         busy={pending}
-        hasConversation={turns.length > 0}
         onChange={setDraft}
-        onSubmit={handleSubmit}
+        onSubmit={() => handleSubmit()}
         onStop={handleStop}
       />
     );
@@ -569,14 +587,6 @@ export function ConversationWorkspaceIsland({
           onOpenHistory={openHistory}
           onNewConversation={startNewConversation}
           onOpenGuide={() => guideDialogRef.current?.showModal()}
-          onOpenSources={() => {
-            if (activeAnswer) {
-              handleOpenSources(activeAnswer.id);
-            } else {
-              openSourcesPanel();
-            }
-          }}
-          sourcesCountLabel={hasAnswer ? copy.conversationSourcesAction : undefined}
         />
 
         <div className="workspace-body">
@@ -585,10 +595,6 @@ export function ConversationWorkspaceIsland({
               id="main"
               ref={readingRef}
               tabIndex={-1}
-              onScroll={(event) => {
-                const reading = event.currentTarget;
-                followLatestRef.current = reading.scrollHeight - reading.scrollTop - reading.clientHeight < 120;
-              }}
               className="workspace-reading min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-6 min-[1024px]:px-6"
             >
               <ConversationThread
@@ -603,11 +609,13 @@ export function ConversationWorkspaceIsland({
                 helpfulPendingId={helpfulPendingId}
                 helpfulErrorByAnswer={helpfulErrorByAnswer}
                 copiedAnswerId={copiedAnswerId}
+                onAsk={handleSubmit}
+                onNewConversation={startNewConversation}
                 onCitation={handleCitation}
                 onOpenSources={handleOpenSources}
                 onCopy={handleCopy}
+                onShare={handleShare}
                 onHelpful={handleHelpful}
-                onFollowUp={handleFollowUp}
               />
             </main>
             {renderComposer()}

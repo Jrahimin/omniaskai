@@ -3,15 +3,15 @@
 import { useLayoutEffect, useRef } from "react";
 
 import type { ConversationCopy } from "./conversation-language";
-import { SendIcon, SparkSmallIcon } from "./conversation-icons";
+import { SendIcon } from "./conversation-icons";
 
 type ConversationComposerProps = {
   copy: ConversationCopy;
   placeholder: string;
+  disclaimer: string;
   value: string;
   disabled?: boolean;
   busy?: boolean;
-  hasConversation?: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
   onStop?: () => void;
@@ -20,10 +20,10 @@ type ConversationComposerProps = {
 export function ConversationComposer({
   copy,
   placeholder,
+  disclaimer,
   value,
   disabled = false,
   busy = false,
-  hasConversation = false,
   onChange,
   onSubmit,
   onStop,
@@ -43,11 +43,7 @@ export function ConversationComposer({
   }, [value]);
 
   return (
-    <div className="workspace-composer-dock px-4 pb-3 min-[1024px]:px-6" data-busy={busy ? "true" : "false"}>
-      <div className="workspace-composer-heading mx-auto flex max-w-[40rem] items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5"><SparkSmallIcon className="size-3.5" />{busy ? copy.composerBusyTitle : hasConversation ? copy.composerFollowUpTitle : copy.composerTitle}</span>
-        <span className="workspace-composer-language">{copy.answerLanguage}</span>
-      </div>
+    <div className="workspace-composer-dock">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -55,7 +51,7 @@ export function ConversationComposer({
             onSubmit();
           }
         }}
-        className="workspace-composer-bar mx-auto flex max-w-[40rem] items-end gap-2 px-3 py-1.5"
+        className="workspace-composer-bar mx-auto flex max-w-[46rem] items-end gap-2 py-1.5 pr-2 pl-3.5"
       >
         <label className="sr-only" htmlFor="workspace-composer">
           {placeholder}
@@ -87,8 +83,9 @@ export function ConversationComposer({
                 event.stopPropagation();
                 onStop();
               }}
-              className="text-foreground inline-flex h-8 cursor-pointer items-center rounded-full border border-[#d9dde8] bg-white px-3 text-[0.8rem] font-semibold"
+              className="text-foreground inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[#d9dde8] bg-white px-3.5 text-[0.82rem] font-semibold"
             >
+              <span className="size-2 rounded-[2px] bg-current" aria-hidden="true" />
               {copy.stop}
             </button>
           ) : (
@@ -96,15 +93,15 @@ export function ConversationComposer({
               type="submit"
               disabled={!canSend}
               aria-label={copy.send}
-              className="bg-brand text-surface inline-flex size-8 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-45"
+              className="bg-brand text-surface inline-flex size-9 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <SendIcon className="size-3.5" />
+              <SendIcon className="size-4" />
             </button>
           )}
         </div>
       </form>
-      <p className="text-muted mx-auto mt-1.5 flex max-w-[40rem] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[0.75rem]">
-        <span>{copy.composerHint}</span>
+      <p className="text-muted mx-auto mt-1.5 max-w-[46rem] text-center text-[0.7rem]">
+        {disclaimer}
       </p>
     </div>
   );

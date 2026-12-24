@@ -235,7 +235,7 @@ describe.sequential("conversation lifecycle persistence", () => {
     ).rejects.toBeInstanceOf(ConversationBusyError);
   });
 
-  it("treats an expired running operation as unknown and blocks continuation", async () => {
+  it("treats an expired running operation as unknown and accepts the next turn", async () => {
     const execution = await publishedExecution();
     const reserved = await reserveConversationTurn({ topic: execution });
     await persistCreatedApeConversation({
@@ -255,9 +255,11 @@ describe.sequential("conversation lifecycle persistence", () => {
         topic: execution,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
-    ).rejects.toBeInstanceOf(ConversationBlockedError);
+    ).resolves.toMatchObject({
+      conversationReferenceId: reserved.conversationReferenceId,
+    });
 
-    const blocked = await getDatabase()
+    const expired = await getDatabase()
       .select()
       .from(conversationTurnOperation)
       .where(eq(conversationTurnOperation.id, reserved.operationId));
@@ -266,8 +268,8 @@ describe.sequential("conversation lifecycle persistence", () => {
       .from(conversationReference)
       .where(eq(conversationReference.id, reserved.conversationReferenceId));
 
-    expect(blocked[0]?.state).toBe("unknown");
-    expect(reference[0]?.executionState).toBe("blocked");
+    expect(expired[0]?.state).toBe("unknown");
+    expect(reference[0]?.executionState).toBe("open");
     await expect(
       completeTurnOperation({
         conversationReferenceId: reserved.conversationReferenceId,
@@ -303,7 +305,7 @@ describe.sequential("conversation lifecycle persistence", () => {
     expect(references).toHaveLength(0);
   });
 
-  it("rejects continuation after an uncertain failed turn even if the conversation is still open", async () => {
+  it("continues after a failed turn while the conversation is open", async () => {
     const execution = await publishedExecution();
     const reserved = await reserveConversationTurn({ topic: execution });
     await persistCreatedApeConversation({
@@ -322,7 +324,9 @@ describe.sequential("conversation lifecycle persistence", () => {
         topic: execution,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
-    ).rejects.toBeInstanceOf(ConversationBlockedError);
+    ).resolves.toMatchObject({
+      apeConversationId: APE_CONVERSATION_ID,
+    });
   });
 
   it("refuses to persist an APE conversation id after a blocked failure", async () => {

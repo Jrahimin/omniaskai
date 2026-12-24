@@ -29,36 +29,23 @@ function done(overrides: Partial<ApeDoneEvent> = {}): ApeDoneEvent {
     event: "done",
     assistant_message_id: ASSISTANT_MESSAGE_ID,
     citations: [],
-    claims: [],
     grounded: true,
     insufficient_evidence_reason: null,
-    source_provenance: "none",
     ...overrides,
   };
 }
 
 describe("mapApeDoneToFinal", () => {
-  it("maps live knowledge/web fields and preserves source_provenance", () => {
+  it("maps live knowledge and web fields", () => {
     const mapped = mapApeDoneToFinal(
-      "Refunds are available within 30 days of purchase.\n\nSee the briefing for residency.",
+      "Refunds are available within 30 days of purchase. [1]\n\nSee the briefing for residency.",
       done({
         citations: [knowledgeCitation, webCitation],
-        claims: [
-          {
-            claim_id: "claim-1",
-            text: "Refunds are available within 30 days of purchase.",
-            grounded: true,
-            verification: "supported",
-            evidence: [{ citation_index: 1 }],
-          },
-        ],
-        source_provenance: "knowledge_and_web",
       }),
       "answer-1",
     );
 
     expect(mapped.status).toBe("grounded");
-    expect(mapped.sourceProvenance).toBe("knowledge_and_web");
     expect(mapped.sources).toHaveLength(2);
     expect(mapped.sources[0]?.kind).toBe("knowledge");
     expect(mapped.sources[0]?.href).toBeUndefined();
@@ -67,9 +54,7 @@ describe("mapApeDoneToFinal", () => {
       href: "https://nbr.gov.bd/guide",
       kind: "web",
       publisher: "nbr.gov.bd",
-      shortLabel: "nbr.gov.bd",
     });
-    expect(mapped.sources[1]?.year).toBeUndefined();
     expect(mapped.sources[1]?.publisher).not.toBe("example-search");
     expect(webCitation).not.toHaveProperty("chunk_id");
     expect(webCitation).not.toHaveProperty("document_id");
@@ -91,16 +76,64 @@ describe("mapApeDoneToFinal", () => {
             source_kind: "knowledge",
           },
         ],
-        source_provenance: "knowledge",
       }),
       "answer-1",
     );
 
     expect(mapped.sources[0]?.publisher).toBeUndefined();
-    expect(mapped.sources[0]?.year).toBeUndefined();
-    expect(mapped.sources[0]?.locator).toBeUndefined();
+    expect(mapped.sources[0]?.edition).toBeUndefined();
+    expect(mapped.sources[0]?.page).toBeUndefined();
     expect(mapped.sources[0]?.excerpt).toBeUndefined();
     expect(mapped.sources[0]?.href).toBeUndefined();
+  });
+
+  it("carries edition, date, page and status, but not our collection note", () => {
+    const mapped = mapApeDoneToFinal(
+      "A short note.",
+      done({
+        citations: [
+          {
+            ...knowledgeCitation,
+            source_revision_label: "Finance Act 2025",
+            source_published_date: "2025-06-30",
+            source_lifecycle_status: "retired",
+          },
+          {
+            ...knowledgeCitation,
+            source_revision_label: "Captured 2026-12-13",
+            source_lifecycle_status: "active",
+          },
+        ],
+      }),
+      "answer-1",
+    );
+
+    expect(mapped.sources[0]).toMatchObject({
+      edition: "Finance Act 2025",
+      publishedDate: "2025-06-30",
+      page: 4,
+      retired: true,
+    });
+    expect(mapped.sources[1]?.edition).toBeUndefined();
+    expect(mapped.sources[1]?.retired).toBeUndefined();
+  });
+
+  it("passes on platform warnings once and marks a partial answer", () => {
+    const mapped = mapApeDoneToFinal(
+      "The rate is 10%. Check the year.",
+      done({
+        notices: [
+          { text: "No 2026 source was found." },
+          { text: "No 2026 source was found." },
+          { text: "Check the year." },
+        ],
+        terminal_outcome: { outcome: "partial" },
+      }),
+      "answer-1",
+    );
+
+    expect(mapped.notices).toEqual(["No 2026 source was found."]);
+    expect(mapped.partial).toBe(true);
   });
 
   it("classifies insufficient evidence from the reason field", () => {
@@ -109,7 +142,6 @@ describe("mapApeDoneToFinal", () => {
       done({
         grounded: false,
         insufficient_evidence_reason: "no_retrieval_results",
-        source_provenance: "none",
       }),
       "answer-1",
     );
@@ -125,12 +157,11 @@ describe("mapApeDoneToFinal", () => {
   it("keeps conversational replies as completed answers", () => {
     const mapped = mapApeDoneToFinal(
       "Hello — ask whenever you are ready.",
-      done({ grounded: false, source_provenance: "none" }),
+      done({ grounded: false }),
       "answer-1",
     );
 
     expect(mapped.status).toBe("completed");
-    expect(mapped.sourceProvenance).toBe("none");
     expect(mapped.sourceIds).toEqual([]);
     expect(mapped.blocks[0]).toMatchObject({
       type: "paragraph",
@@ -138,43 +169,66 @@ describe("mapApeDoneToFinal", () => {
     });
   });
 
-  it("skips ambiguous claim-to-paragraph citation chips", () => {
+  it("places each citation where the platform marked it", () => {
     const mapped = mapApeDoneToFinal(
-      "Refunds are available within 30 days of purchase.\n\nRefunds are available within 30 days of purchase.",
-      done({
-        citations: [knowledgeCitation],
-        claims: [
-          {
-            claim_id: "claim-1",
-            text: "Refunds are available within 30 days of purchase.",
-            grounded: true,
-            verification: "supported",
-            evidence: [{ citation_index: 1 }],
-          },
-        ],
-        source_provenance: "knowledge",
-      }),
-      "answer-1",
+      "The rate is 10%. [1]\n\nWho gets more:\n\n- Women\n- Disabled [2][1]\n\nThe rate is 10%. [2]",
+      done({ citations: [knowledgeCitation, webCitation] }),
+      "a",
     );
 
     expect(
-      mapped.blocks[0]?.type === "paragraph" &&
-        mapped.blocks[0].citationIds,
-    ).toBeUndefined();
-    expect(mapped.sourceIds).toEqual(["source:answer-1:1"]);
+      mapped.blocks.map((block) => block.type === "paragraph" && block.citationIds),
+    ).toEqual([
+      ["source:a:1"],
+      undefined,
+      ["source:a:2", "source:a:1"],
+      ["source:a:2"],
+    ]);
+  });
+
+  it("keeps the sources of a partial answer that carries a reason", () => {
+    const mapped = mapApeDoneToFinal(
+      "The rate is 10%. [1]",
+      done({
+        citations: [knowledgeCitation],
+        insufficient_evidence_reason: "request_deadline_exceeded",
+        terminal_outcome: { outcome: "partial" },
+      }),
+      "a",
+    );
+
+    expect(mapped.status).toBe("grounded");
+    expect(mapped.partial).toBe(true);
+    expect(mapped.sourceIds).toEqual(["source:a:1"]);
+  });
+
+  it("keeps an answer with unreadable or unfamiliar details", () => {
+    const event = asApeDoneEvent({
+      assistant_message_id: ASSISTANT_MESSAGE_ID,
+      citations: [null, { ...knowledgeCitation, page_number: "4" }],
+      claims: [{ grounded: null }],
+      grounded: null,
+      source_provenance: "something_new",
+    });
+    const mapped = mapApeDoneToFinal("Which year? [1][2]", event!, "a");
+
+    expect(mapped.status).toBe("completed");
+    expect(mapped.sourceIds).toEqual(["source:a:2"]);
+    expect(mapped.sources[0]?.page).toBeUndefined();
+    expect(mapped.blocks[0]).toMatchObject({ citationIds: ["source:a:2"] });
+    expect(asApeDoneEvent({ citations: [] })).toBeUndefined();
   });
 
   it("scopes identical citation URLs to their answer snapshots", () => {
     const first = mapApeDoneToFinal(
       "First answer.",
-      done({ citations: [webCitation], source_provenance: "web" }),
+      done({ citations: [webCitation] }),
       "answer-1",
     );
     const second = mapApeDoneToFinal(
       "Second answer.",
       done({
         citations: [{ ...webCitation, excerpt: "A newer snapshot." }],
-        source_provenance: "web",
       }),
       "answer-2",
     );
@@ -190,7 +244,6 @@ describe("mapApeDoneToFinal", () => {
       done({
         grounded: true,
         citations: [knowledgeCitation],
-        source_provenance: "knowledge",
       }),
       "answer-1",
     );
@@ -199,7 +252,6 @@ describe("mapApeDoneToFinal", () => {
       done({
         grounded: false,
         citations: [webCitation],
-        source_provenance: "web",
       }),
       "answer-2",
     );
@@ -208,7 +260,6 @@ describe("mapApeDoneToFinal", () => {
       done({
         grounded: true,
         insufficient_evidence_reason: "no_retrieval_results",
-        source_provenance: "none",
       }),
       "answer-3",
     );
@@ -228,27 +279,16 @@ describe("mapApeDoneToFinal", () => {
         done({
           citations: [webCitation],
           grounded: false,
-          source_provenance: "web",
         }),
       )?.citations[0],
     ).toEqual(webCitation);
   });
 
-  it("strips citation markers from displayed text after claim matching", () => {
+  it("strips citation markers from displayed text and places the citation where it was", () => {
     const mapped = mapApeDoneToFinal(
       "Refunds are available within 30 days of purchase.[1]",
       done({
         citations: [knowledgeCitation],
-        claims: [
-          {
-            claim_id: "claim-1",
-            text: "Refunds are available within 30 days of purchase.",
-            grounded: true,
-            verification: "supported",
-            evidence: [{ citation_index: 1 }],
-          },
-        ],
-        source_provenance: "knowledge",
       }),
       "answer-1",
     );

@@ -4,13 +4,18 @@ import { useEffect, useState } from "react";
 
 import type { Locale } from "@/lib/locale/locale";
 
-import { stripCitationMarkers } from "./citation-markers";
 import { AnswerRichText } from "./conversation-answer-text";
 import type {
+  AnswerStep,
   AssistantTurn,
   ConversationSource,
 } from "./conversation";
-import { sourceById, sourcesForIds, citationDisplayById } from "./conversation";
+import {
+  ANSWER_STEPS,
+  citationDisplayById,
+  sourceById,
+  sourcesForIds,
+} from "./conversation";
 import {
   formatEvidenceCounts,
   formatLocalizedCount,
@@ -20,7 +25,8 @@ import { ConversationMascot } from "./conversation-mascot";
 import {
   CheckSmallIcon,
   CopyIcon,
-  LightbulbIcon,
+  InfoCircleIcon,
+  ShareIcon,
   ShieldIcon,
   SourcesMarkIcon,
   ThumbDownIcon,
@@ -43,7 +49,11 @@ type ConversationAssistantAnswerProps = {
   copied: boolean;
   onCitation: (sourceId: string) => void;
   onOpenSources: () => void;
+  /** Set only on the latest turn, so an older failure cannot be replayed. */
+  onRetry?: () => void;
+  onNewConversation: () => void;
   onCopy: () => void;
+  onShare: () => void;
   onHelpful: (value: "up" | "down") => void;
 };
 
@@ -61,46 +71,23 @@ export function ConversationAssistantAnswer({
   copied,
   onCitation,
   onOpenSources,
+  onRetry,
+  onNewConversation,
   onCopy,
+  onShare,
   onHelpful,
 }: ConversationAssistantAnswerProps) {
-  const [startedAt] = useState(() => Date.now());
+  // Only an answer the reader waited for is revealed; reopened ones are not.
+  const [waitedFor] = useState(turn.status === "pending");
 
   if (turn.status === "pending") {
     return (
-      <PendingAnswer copy={copy} createdAtLabel={createdAtLabel} startedAt={startedAt} />
-    );
-  }
-
-  if (turn.status === "streaming") {
-    const text =
-      turn.blocks[0]?.type === "paragraph"
-        ? stripCitationMarkers(turn.blocks[0].text)
-        : "";
-
-    if (!text) {
-      return (
-        <PendingAnswer copy={copy} createdAtLabel={createdAtLabel} startedAt={startedAt} />
-      );
-    }
-
-    return (
-      <article className="workspace-answer-card workspace-answer-arrive">
-        <div className="flex items-start justify-between gap-3">
-          <AnswerIdentity createdAtLabel={createdAtLabel} />
-          <span
-            className="invisible inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[0.7rem]"
-            aria-hidden="true"
-          >
-            <CopyIcon className="size-3.5" />
-            {copy.copyAnswer}
-          </span>
-        </div>
-        <div className="workspace-answer-body mt-4">
-          <AnswerRichText text={text} />
-          <span className="workspace-streaming-cursor" aria-hidden="true" />
-        </div>
-      </article>
+      <PendingAnswer
+        locale={locale}
+        copy={copy}
+        createdAtLabel={createdAtLabel}
+        step={turn.step ?? "understanding"}
+      />
     );
   }
 
@@ -112,6 +99,15 @@ export function ConversationAssistantAnswer({
         <p className="text-muted mt-1.5 text-[0.9rem] leading-relaxed">
           {turn.retryable ? copy.retryableErrorBody : copy.errorBody}
         </p>
+        {!turn.retryable || onRetry ? (
+          <button
+            type="button"
+            onClick={turn.retryable ? onRetry : onNewConversation}
+            className="workspace-answer-retry"
+          >
+            {turn.retryable ? copy.tryAgain : copy.newConversation}
+          </button>
+        ) : null}
       </article>
     );
   }
@@ -130,26 +126,14 @@ export function ConversationAssistantAnswer({
         locale,
       )
     : undefined;
-  const sourcesLabel =
-    cited.length > 0
-      ? formatEvidenceCounts(
-          sourceCount,
-          cited.length,
-          copy.evidenceCounts,
-          sourceCount === 1 ? copy.sourceCountOne : copy.sourcesCount,
-          cited.length === 1 ? copy.referenceCountOne : copy.referencesCount,
-          locale,
-        )
-      : copy.sources;
-  const firstBlock = turn.blocks[0];
-  const leadParagraph =
-    turn.status === "grounded" && firstBlock?.type === "paragraph"
-      ? firstBlock
-      : null;
+  const notices = [
+    ...(turn.partial ? [copy.partialAnswer] : []),
+    ...(turn.notices ?? []),
+  ];
 
   return (
     <article
-      className={`workspace-answer-card workspace-answer-settle ${
+      className={`workspace-answer-card ${
         isActiveEvidence ? "workspace-answer-active" : ""
       }`}
     >
@@ -158,115 +142,67 @@ export function ConversationAssistantAnswer({
           createdAtLabel={createdAtLabel}
           evidenceLabel={evidenceLabel}
         />
-        <button
-          type="button"
-          onClick={onCopy}
-          className="text-muted hover:text-foreground inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.5 text-[0.7rem]"
-        >
-          <CopyIcon className="size-3.5" />
-          {copied ? copy.copied : copy.copyAnswer}
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button type="button" onClick={onCopy} className="workspace-answer-action">
+            <CopyIcon className="size-3.5" />
+            {copied ? copy.copied : copy.copyAnswer}
+          </button>
+          {"share" in navigator ? (
+            <button type="button" onClick={onShare} className="workspace-answer-action">
+              <ShareIcon className="size-3.5" />
+              <span className="max-[480px]:sr-only">{copy.share}</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="workspace-answer-body mt-4">
-        {turn.blocks.map((block, index) => {
-          if (block.type === "paragraph") {
-            const isLead = leadParagraph === block;
-
-            return (
-              <AnswerRichText
-                key={index}
-                text={block.text}
-                leadLabel={
-                  isLead ? (
-                    <>
-                      <CheckSmallIcon className="size-3.5" />
-                      {copy.quickAnswer}
-                    </>
-                  ) : undefined
-                }
-                after={
-                  <CitationRow
-                    locale={locale}
-                    copy={copy}
-                    ids={block.citationIds}
-                    catalog={catalog}
-                    displayById={displayById}
-                    selectedSourceId={selectedSourceId}
-                    onCitation={onCitation}
-                  />
-                }
-              />
-            );
-          }
-
-          if (block.type === "heading") {
-            return (
-              <h2 key={index} className="workspace-answer-heading">
-                {block.text}
-              </h2>
-            );
-          }
-
-          if (block.type === "list") {
-            return (
-              <ul key={index} className="flex flex-col gap-2.5">
-                {block.items.map((item, itemIndex) => (
-                  <li key={itemIndex} className="flex gap-2.5">
-                    <span className="workspace-answer-bullet" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[0.95rem] font-semibold tracking-tight">
-                        {item.title}{" "}
-                        <CitationRow
-                          locale={locale}
-                          copy={copy}
-                          ids={item.citationIds}
-                          catalog={catalog}
-                          displayById={displayById}
-                          selectedSourceId={selectedSourceId}
-                          onCitation={onCitation}
-                        />
-                      </p>
-                      <p className="text-muted mt-0.5 text-[0.86rem] leading-relaxed">
-                        {item.body}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            );
-          }
-
-          if (block.type === "callout") {
-            return (
-              <aside key={index} className="workspace-answer-note">
-                <LightbulbIcon className="mt-0.5 size-4 shrink-0 text-[#b77828]" />
-                <p className="text-[0.86rem] leading-relaxed text-[#3a3328]">
-                  {block.text}
-                </p>
-              </aside>
-            );
-          }
-
-          if (block.type === "formula") {
-            return (
-              <p key={index} className="workspace-answer-formula">
-                {block.text}
-              </p>
-            );
-          }
-
-          return (
-            <aside key={index} className="workspace-answer-note">
-              <p className="text-[0.92rem] font-semibold">{block.title}</p>
-              {block.body ? (
-                <p className="text-muted mt-1.5 text-[0.86rem] leading-relaxed">
-                  {block.body}
-                </p>
-              ) : null}
-            </aside>
-          );
-        })}
+      <div
+        className={`workspace-answer-body mt-4 ${
+          waitedFor ? "workspace-answer-reveal" : ""
+        }`}
+      >
+        {turn.blocks.map((block, index) =>
+          block.type === "paragraph" ? (
+            <AnswerRichText
+              key={index}
+              text={block.text}
+              leadLabel={
+                index === 0 && turn.status === "grounded" ? (
+                  <>
+                    <CheckSmallIcon className="size-3.5" />
+                    {copy.quickAnswer}
+                  </>
+                ) : undefined
+              }
+              after={
+                <CitationRow
+                  locale={locale}
+                  copy={copy}
+                  ids={block.citationIds}
+                  catalog={catalog}
+                  displayById={displayById}
+                  selectedSourceId={selectedSourceId}
+                  onCitation={onCitation}
+                />
+              }
+            />
+          ) : (
+            <div key={index}>
+              <p className="workspace-answer-copy font-semibold">{block.title}</p>
+              {block.body ? <AnswerRichText text={block.body} /> : null}
+            </div>
+          ),
+        )}
+        {notices.length > 0 ? (
+          <aside className="workspace-answer-note">
+            <InfoCircleIcon className="mt-0.5 size-4 shrink-0 text-[#9a6420]" />
+            <div className="flex flex-col gap-1.5 text-[0.86rem] leading-relaxed text-[#3a3328]">
+              {notices.map((notice) => (
+                <p key={notice}>{notice}</p>
+              ))}
+            </div>
+          </aside>
+        ) : null}
       </div>
 
       <div className="workspace-answer-footer mt-5 flex flex-wrap items-center justify-between gap-2">
@@ -280,7 +216,7 @@ export function ConversationAssistantAnswer({
               aria-pressed={helpful === "up"}
               aria-busy={helpfulPending}
               aria-label={copy.helpful}
-              className={`inline-flex size-7 items-center justify-center rounded-full ${
+              className={`inline-flex size-8 items-center justify-center rounded-full ${
                 helpfulPending || !turn.publicOperationId
                   ? "cursor-not-allowed opacity-50"
                   : "cursor-pointer"
@@ -299,7 +235,7 @@ export function ConversationAssistantAnswer({
               aria-pressed={helpful === "down"}
               aria-busy={helpfulPending}
               aria-label={copy.notHelpful}
-              className={`inline-flex size-7 items-center justify-center rounded-full ${
+              className={`inline-flex size-8 items-center justify-center rounded-full ${
                 helpfulPending || !turn.publicOperationId
                   ? "cursor-not-allowed opacity-50"
                   : "cursor-pointer"
@@ -318,47 +254,69 @@ export function ConversationAssistantAnswer({
             <p className="text-muted text-[0.72rem]">{copy.helpfulUnavailable}</p>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={onOpenSources}
-          className="workspace-answer-sources-action inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.74rem] font-semibold"
-        >
-          <SourcesMarkIcon className="size-3.5" />
-          {sourcesLabel}
-        </button>
+        {cited.length > 0 ? (
+          <button
+            type="button"
+            onClick={onOpenSources}
+            className="workspace-answer-sources-action inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.78rem] font-semibold"
+          >
+            <SourcesMarkIcon className="size-3.5" />
+            {copy.sources}
+          </button>
+        ) : null}
       </div>
     </article>
   );
 }
 
 function PendingAnswer({
+  locale,
   copy,
   createdAtLabel,
-  startedAt,
+  step,
 }: {
+  locale: Locale;
   copy: ConversationCopy;
   createdAtLabel?: string;
-  startedAt: number;
+  step: AnswerStep;
 }) {
-  const [slow, setSlow] = useState(() => Date.now() - startedAt >= 20_000);
+  const [startedAt] = useState(() => Date.now());
+  const [seconds, setSeconds] = useState(0);
+  const stepIndex = ANSWER_STEPS.indexOf(step);
 
   useEffect(() => {
-    const remaining = Math.max(0, 20_000 - (Date.now() - startedAt));
-    const timer = window.setTimeout(() => setSlow(true), remaining);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(
+      () => setSeconds(Math.floor((Date.now() - startedAt) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
   }, [startedAt]);
 
   return (
     <article className="workspace-answer-card workspace-answer-pending">
       <AnswerIdentity createdAtLabel={createdAtLabel} />
-      <p className="text-muted mt-4 flex items-center gap-2 text-[0.9rem]" role="status" aria-live="polite">
-        <span className="workspace-generation-dots" aria-hidden="true"><i /><i /><i /></span>
-        {slow ? copy.pendingSlow : copy.pendingLabel}
+      <p className="mt-4 flex items-baseline justify-between gap-3 text-[0.95rem]">
+        <span key={step} className="workspace-step-label">
+          {copy.answerSteps[step]}
+        </span>
+        {seconds >= 5 ? (
+          <span className="text-muted shrink-0 text-[0.78rem] tabular-nums">
+            {copy.elapsedSeconds.replace(
+              "{n}",
+              formatLocalizedCount(seconds, locale),
+            )}
+          </span>
+        ) : null}
       </p>
-      <div className="mt-3 flex flex-col gap-2">
-        <div className="workspace-pending-bar w-[88%]" />
-        <div className="workspace-pending-bar w-[72%]" />
-        <div className="workspace-pending-bar w-[58%]" />
+      <div className="workspace-steps" aria-hidden="true">
+        {ANSWER_STEPS.map((item, index) => (
+          <i
+            key={item}
+            data-state={
+              index < stepIndex ? "done" : index === stepIndex ? "current" : "next"
+            }
+          />
+        ))}
       </div>
     </article>
   );
@@ -443,7 +401,7 @@ function CitationRow({
             aria-pressed={selectedSourceId === id}
             onClick={() => onCitation(id)}
           >
-            [{formatLocalizedCount(display, locale)}]
+            {formatLocalizedCount(display, locale)}
           </button>
         );
       })}

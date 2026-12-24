@@ -14,7 +14,6 @@ import {
   InfoCircleIcon,
   MenuIcon,
   PlusIcon,
-  SourcesMarkIcon,
 } from "./conversation-icons";
 
 type ConversationTopicHeaderProps = {
@@ -27,8 +26,6 @@ type ConversationTopicHeaderProps = {
   onOpenHistory: () => void;
   onNewConversation: () => void;
   onOpenGuide: () => void;
-  onOpenSources?: () => void;
-  sourcesCountLabel?: string;
 };
 
 export function ConversationTopicHeader({
@@ -41,9 +38,19 @@ export function ConversationTopicHeader({
   onOpenHistory,
   onNewConversation,
   onOpenGuide,
-  onOpenSources,
-  sourcesCountLabel,
 }: ConversationTopicHeaderProps) {
+  const about = (
+    <button
+      type="button"
+      onClick={onOpenGuide}
+      className="workspace-topic-about"
+      aria-haspopup="dialog"
+    >
+      <span className="workspace-topic-about-icon"><InfoCircleIcon className="size-3.5" /></span>
+      <span className="workspace-topic-about-label">{copy.aboutThisTopic}</span>
+    </button>
+  );
+
   return (
     <header className="workspace-header workspace-topic-band" data-intro={showIntro ? "true" : "false"}>
       <div className="workspace-topic-band-glow" aria-hidden="true" />
@@ -81,11 +88,14 @@ export function ConversationTopicHeader({
                   </Link>
                 </li>
                 <li aria-hidden="true">/</li>
-                <li className="truncate">{identity.title}</li>
+                <li className="truncate">
+                  {showIntro ? identity.title : <h1>{identity.title}</h1>}
+                </li>
               </ol>
             </nav>
           </div>
           <div className="workspace-topic-utilities">
+            {showIntro ? null : about}
             <LanguageSwitch locale={locale} ariaLabel={copy.languageSwitchAria} />
             <button
               type="button"
@@ -98,57 +108,14 @@ export function ConversationTopicHeader({
           </div>
         </div>
 
-        <div className="workspace-topic-band-copy">
-          {showIntro ? (
-            <>
-              <h1 className="sr-only">{identity.title}</h1>
-              <h2 className="workspace-topic-hook">{opening.title}</h2>
-              <p className="workspace-topic-description">{opening.body}</p>
-              <div className="workspace-topic-actions">
-                <button
-                  type="button"
-                  onClick={onOpenGuide}
-                  className="workspace-topic-about"
-                  aria-haspopup="dialog"
-                >
-                  <span className="workspace-topic-about-icon"><InfoCircleIcon className="size-3.5" /></span>
-                  {copy.aboutThisTopic}
-                  <span className="workspace-topic-about-arrow" aria-hidden="true">↗</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="workspace-topic-compact-title">
-                <h1>{identity.title}</h1>
-                <span>{identity.subtitle}</span>
-              </div>
-              <div className="workspace-topic-compact-actions">
-                <p>{identity.sourceDescription}</p>
-                <button
-                  type="button"
-                  onClick={onOpenGuide}
-                  className="workspace-topic-about"
-                  aria-haspopup="dialog"
-                >
-                  <span className="workspace-topic-about-icon"><InfoCircleIcon className="size-3.5" /></span>
-                  {copy.aboutThisTopic}
-                  <span className="workspace-topic-about-arrow" aria-hidden="true">↗</span>
-                </button>
-              </div>
-            </>
-          )}
-          {onOpenSources && sourcesCountLabel ? (
-            <button
-              type="button"
-              onClick={onOpenSources}
-              className="workspace-topic-sources-action inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.78rem] font-semibold min-[900px]:hidden"
-            >
-              <SourcesMarkIcon className="size-3.5" />
-              {sourcesCountLabel}
-            </button>
-          ) : null}
-        </div>
+        {showIntro ? (
+          <div className="workspace-topic-band-copy">
+            <h1 className="sr-only">{identity.title}</h1>
+            <h2 className="workspace-topic-hook">{opening.title}</h2>
+            <p className="workspace-topic-description">{opening.body}</p>
+            <div className="workspace-topic-actions">{about}</div>
+          </div>
+        ) : null}
       </div>
     </header>
   );

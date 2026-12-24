@@ -40,7 +40,7 @@ describe("presentConversationSource", () => {
     expect(presented.excerptUnclear).toBe(false);
   });
 
-  it("drops search age metadata and an unfinished sentence", () => {
+  it("drops search age metadata and marks a passage that was cut short", () => {
     const presented = presentConversationSource({
       title: "Salary income note",
       excerpt:
@@ -48,19 +48,23 @@ describe("presentConversationSource", () => {
       fallbackTitle: "Source document",
     });
 
-    expect(presented.excerpt).toBe("Salary is one head of income.");
+    expect(presented.excerpt).toBe(
+      "Salary is one head of income. Allowances that are…",
+    );
     expect(presented.excerptUnclear).toBe(false);
   });
 
-  it("hides a passage that never becomes a complete sentence", () => {
+  it("keeps the lines of a table or clause list", () => {
     const presented = presentConversationSource({
       title: "Salary income note",
-      excerpt: "Published: 1.1 years ago Basic pay is taxa",
+      excerpt: "| Income | Rate |\n| First 3,75,000 | 0% |\n\n\n(a) basic pay\n(b) bonus",
       fallbackTitle: "Source document",
     });
 
-    expect(presented.excerpt).toBeUndefined();
-    expect(presented.excerptUnclear).toBe(true);
+    expect(presented.excerpt).toBe(
+      "| Income | Rate |\n| First 3,75,000 | 0% |\n\n(a) basic pay\n(b) bonus…",
+    );
+    expect(presented.excerptUnclear).toBe(false);
   });
 
   it("does not disguise a passage that is only extraction noise", () => {
@@ -73,5 +77,16 @@ describe("presentConversationSource", () => {
     expect(presented.title).toBe("Source document");
     expect(presented.excerpt).toBeUndefined();
     expect(presented.excerptUnclear).toBe(true);
+  });
+
+  it("shows a legal passage with several section signs", () => {
+    const presented = presentConversationSource({
+      title: "Income Tax Act",
+      excerpt: "See § 16, § 17 and § 18.",
+      fallbackTitle: "Source document",
+    });
+
+    expect(presented.excerpt).toBe("See § 16, § 17 and § 18.");
+    expect(presented.excerptUnclear).toBe(false);
   });
 });

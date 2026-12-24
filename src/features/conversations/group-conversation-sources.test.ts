@@ -10,7 +10,6 @@ function source(
   overrides: Partial<ConversationSource> & Pick<ConversationSource, "id" | "index" | "title">,
 ): ConversationSource {
   return {
-    shortLabel: overrides.shortLabel ?? overrides.title,
     ...overrides,
   };
 }
@@ -22,14 +21,14 @@ describe("groupSourcesByDocument", () => {
         id: "a",
         index: 1,
         title: "Income Tax Act 2023",
-        locator: "p. 4",
+        page: 4,
         kind: "knowledge",
       }),
       source({
         id: "b",
         index: 4,
         title: "Income Tax Act 2023",
-        locator: "p. 12",
+        page: 12,
         kind: "knowledge",
       }),
       source({

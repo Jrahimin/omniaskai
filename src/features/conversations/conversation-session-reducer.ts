@@ -1,4 +1,5 @@
 import type {
+  AnswerStep,
   AssistantTurn,
   Conversation,
   ConversationSource,
@@ -38,7 +39,7 @@ export type WorkspaceSessionAction =
       pendingTurn: AssistantTurn;
     }
   | { type: "conversation"; operationId: string; continuationToken: string }
-  | { type: "token"; operationId: string; delta: string }
+  | { type: "progress"; operationId: string; step: AnswerStep }
   | { type: "final"; operationId: string; payload: ConversationTurnFinal }
   | { type: "error"; operationId: string; retryable: boolean }
   | { type: "stop" }
@@ -68,12 +69,15 @@ export function workspaceSessionReducer(
           [state.activeConversationId]: action.continuationToken,
         },
       };
-    case "token":
+    case "progress":
       if (action.operationId !== state.operationId) {
         return state;
       }
 
-      return mapInFlightAssistant(state, (turn) => appendStreamingDelta(turn, action.delta));
+      return mapInFlightAssistant(state, (turn) => ({
+        ...turn,
+        step: action.step,
+      }));
     case "final":
       if (action.operationId !== state.operationId) {
         return state;
@@ -85,8 +89,8 @@ export function workspaceSessionReducer(
           status: action.payload.status,
           blocks: action.payload.blocks,
           sourceIds: action.payload.sourceIds,
-          followUps: action.payload.followUps,
-          sourceProvenance: action.payload.sourceProvenance,
+          notices: action.payload.notices,
+          partial: action.payload.partial,
           retryable: undefined,
           publicOperationId: action.payload.operationId,
         })),
@@ -104,14 +108,14 @@ export function workspaceSessionReducer(
       return stopInFlight(state);
     case "select-conversation":
       return {
-        ...failInFlight(state, false),
+        ...failInFlight(state, true),
         activeConversationId: action.conversationId,
         operationId: null,
         inFlightAssistantId: null,
       };
     case "new-conversation":
       return {
-        ...failInFlight(state, false),
+        ...failInFlight(state, true),
         activeConversationId: null,
         operationId: null,
         inFlightAssistantId: null,
@@ -187,7 +191,7 @@ function submitTurn(
     (item) => item.id === action.conversationId,
   );
   const turns = [
-    ...(existing?.turns ?? []),
+    ...withoutRetriedExchange(existing?.turns ?? [], action.userTurn),
     action.userTurn,
     action.pendingTurn,
   ];
@@ -219,6 +223,25 @@ function submitTurn(
   };
 }
 
+// Asking the same question again replaces the failed attempt.
+function withoutRetriedExchange(
+  turns: ConversationTurn[],
+  next: ConversationTurn,
+): ConversationTurn[] {
+  const question = turns.at(-2);
+  const answer = turns.at(-1);
+  const retried =
+    question &&
+    answer &&
+    isUserTurn(question) &&
+    isAssistantTurn(answer) &&
+    answer.status === "error" &&
+    isUserTurn(next) &&
+    question.text === next.text;
+
+  return retried ? turns.slice(0, -2) : turns;
+}
+
 function failInFlight(
   state: WorkspaceSessionState,
   retryable: boolean,
@@ -239,7 +262,6 @@ function failInFlight(
       status: "error",
       blocks: [],
       sourceIds: [],
-      followUps: [],
       retryable,
     })),
     blockedConversationIds:
@@ -282,20 +304,6 @@ function mapInFlightAssistant(
         }),
       };
     }),
-  };
-}
-
-function appendStreamingDelta(turn: AssistantTurn, delta: string): AssistantTurn {
-  const current =
-    turn.blocks[0]?.type === "paragraph" ? turn.blocks[0].text : "";
-
-  return {
-    ...turn,
-    status: "streaming",
-    blocks: [{ type: "paragraph", text: current + delta }],
-    sourceIds: [],
-    followUps: [],
-    retryable: undefined,
   };
 }
 
