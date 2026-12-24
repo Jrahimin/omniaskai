@@ -4,25 +4,20 @@ import type {
   ConversationSource,
   ConversationTurnFinal,
 } from "../conversation";
-import type {
-  ApeAnswerClaim,
-  ApeCitationSnapshot,
-  ApeDoneEvent,
-  ApeSourceKind,
-} from "./ape-stream-events";
+import { isRecord, type ApeCitationSnapshot, type ApeDoneEvent } from "./ape-stream-events";
 
 export function mapApeDoneToFinal(
   content: string,
   done: ApeDoneEvent,
   sourceScope: string,
 ): ConversationTurnFinal {
-  const sourceProvenance = done.source_provenance;
   const notices = [
-    ...new Set((done.notices ?? []).map((notice) => notice.text)),
-  ].filter((text) => text && !content.includes(text));
+    ...new Set((done.notices ?? []).map((notice) => present(notice?.text))),
+  ].filter((text): text is string => Boolean(text) && !content.includes(text!));
   const partial = done.terminal_outcome?.outcome === "partial";
 
-  if (done.insufficient_evidence_reason) {
+  // A partial answer can carry a reason too; only one with nothing to cite is a refusal.
+  if (done.insufficient_evidence_reason && done.citations.length === 0) {
     const trimmed = stripCitationMarkers(content);
     const breakIndex = trimmed.indexOf("\n");
     const title =
@@ -40,36 +35,24 @@ export function mapApeDoneToFinal(
       ],
       sources: [],
       sourceIds: [],
-      sourceProvenance,
       notices,
-    partial,
+      partial,
     };
   }
 
-  const citations = done.citations;
   const { sources, sourceByCitationIndex } = mapCitations(
-    citations,
+    done.citations,
     sourceScope,
-  );
-  const blocks = mapContentBlocks(
-    content,
-    done.claims,
-    sourceByCitationIndex,
   );
 
   return {
     status: done.grounded === true ? "grounded" : "completed",
-    blocks,
+    blocks: mapContentBlocks(content, sourceByCitationIndex),
     sources,
     sourceIds: sources.map((source) => source.id),
-    sourceProvenance,
     notices,
     partial,
   };
-}
-
-function citationKind(citation: ApeCitationSnapshot): ApeSourceKind {
-  return citation.source_kind ?? "knowledge";
 }
 
 function mapCitations(
@@ -84,11 +67,10 @@ function mapCitations(
 
   for (const [offset, citation] of citations.entries()) {
     const index = offset + 1;
-    const mapped = mapCitation(
-      citation,
-      index,
-      `source:${sourceScope}:${index}`,
-    );
+    // An unreadable entry is skipped but keeps its number for the markers.
+    const mapped = isRecord(citation)
+      ? mapCitation(citation, index, `source:${sourceScope}:${index}`)
+      : undefined;
 
     sourceByCitationIndex.push(mapped?.id);
 
@@ -107,9 +89,7 @@ function mapCitation(
   index: number,
   id: string,
 ): ConversationSource | undefined {
-  const kind = citationKind(citation);
-
-  if (kind === "web") {
+  if (citation.source_kind === "web") {
     const href = safeHttpUrl(citation.web_url);
     const title =
       present(citation.web_title) ??
@@ -148,110 +128,51 @@ function mapCitation(
     title: title ?? "Source",
     edition: editionLabel(citation.source_revision_label),
     publishedDate: present(citation.source_published_date),
-    page: citation.page_number ?? undefined,
+    page: typeof citation.page_number === "number" ? citation.page_number : undefined,
     retired: citation.source_lifecycle_status === "retired" || undefined,
     excerpt: present(citation.excerpt),
     kind: "knowledge",
   };
 }
 
+// The platform marks each statement with [n], the position of its citation.
 function mapContentBlocks(
   content: string,
-  claims: ApeAnswerClaim[],
   sourceByCitationIndex: (string | undefined)[],
 ): AnswerBlock[] {
-  const paragraphs = content
+  return content
     .split(/\n{2,}/)
     .map((part) => part.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((paragraph) => {
+      const citationIds = [
+        ...new Set(
+          [...paragraph.matchAll(/\[(\d+)\]/g)].flatMap(
+            (match) => sourceByCitationIndex[Number(match[1]) - 1] ?? [],
+          ),
+        ),
+      ];
 
-  const texts = paragraphs.length > 0 ? paragraphs : content.trim() ? [content.trim()] : [];
-
-  if (texts.length === 0) {
-    return [];
-  }
-
-  return texts.map((text) => {
-    const citationIds = citationIdsForParagraph(
-      text,
-      texts,
-      claims,
-      sourceByCitationIndex,
-    );
-
-    return {
-      type: "paragraph" as const,
-      text: stripCitationMarkers(text),
-      citationIds: citationIds.length > 0 ? citationIds : undefined,
-    };
-  });
+      return {
+        type: "paragraph" as const,
+        text: stripCitationMarkers(paragraph),
+        citationIds: citationIds.length > 0 ? citationIds : undefined,
+      };
+    });
 }
 
-function citationIdsForParagraph(
-  text: string,
-  allParagraphs: string[],
-  claims: ApeAnswerClaim[],
-  sourceByCitationIndex: (string | undefined)[],
-): string[] {
-  const ids: string[] = [];
-  const seen = new Set<string>();
-
-  for (const claim of claims) {
-    if (claim.grounded !== true) {
-      continue;
-    }
-
-    if (claim.verification !== "supported") {
-      continue;
-    }
-
-    const claimText = present(claim.text);
-
-    if (!claimText || !text.includes(claimText)) {
-      continue;
-    }
-
-    const matches = allParagraphs.filter((paragraph) =>
-      paragraph.includes(claimText),
-    );
-
-    if (matches.length !== 1) {
-      continue;
-    }
-
-    for (const evidence of claim.evidence ?? []) {
-      const index = evidence.citation_index;
-
-      if (typeof index !== "number" || index < 1) {
-        continue;
-      }
-
-      const sourceId = sourceByCitationIndex[index - 1];
-
-      if (!sourceId || seen.has(sourceId)) {
-        continue;
-      }
-
-      seen.add(sourceId);
-      ids.push(sourceId);
-    }
-  }
-
-  return ids;
-}
-
-function present(value: string | null | undefined): string | undefined {
-  const trimmed = value?.trim();
+function present(value: unknown): string | undefined {
+  const trimmed = typeof value === "string" ? value.trim() : undefined;
   return trimmed ? trimmed : undefined;
 }
 
 // "Captured 2026-12-13" records when we collected a file, not its edition.
-function editionLabel(value: string | null | undefined): string | undefined {
+function editionLabel(value: unknown): string | undefined {
   const label = present(value);
   return label && !/^captured\b/i.test(label) ? label : undefined;
 }
 
-function safeHttpUrl(value: string | null | undefined): string | undefined {
+function safeHttpUrl(value: unknown): string | undefined {
   const raw = present(value);
 
   if (!raw) {

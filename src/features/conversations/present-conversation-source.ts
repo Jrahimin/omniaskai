@@ -1,4 +1,5 @@
-const MOJIBAKE = /[†‡÷©®§¶µ¤¦±¼½¾]/g;
+// Not § ¶ ½ and the like: legal text uses them.
+const MOJIBAKE = /[†‡÷©®¤¦]/g;
 const CITE_BLOCK = /cite[\s\S]*?/g;
 const INTERNAL_TOKEN = /\[wordlim:\s*\d+\]|turn\d+search\d+||/gi;
 

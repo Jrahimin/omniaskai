@@ -11,15 +11,10 @@ import {
   sealConversationToken,
 } from "./ape-conversation-token";
 import { runConversationTurn } from "./run-conversation-turn";
-import {
-  loadPublishedTopicExecution,
-} from "@/features/topics/server/topic-catalog-read";
-import { TopicCatalogUnavailableError } from "@/features/topics/server/topic-errors";
+import type { PublishedTopicExecution } from "@/features/topics/server/topic-catalog-read";
 import { getAppOrigin } from "@/lib/auth/auth-env";
 import {
   ConversationBlockedError,
-  ConversationBusyError,
-  ConversationPersistenceError,
   completeTurnOperation,
   failTurnOperation,
   persistCreatedApeConversation,
@@ -149,7 +144,7 @@ export function isSameOriginRequest(request: Request): boolean {
 }
 
 export async function streamTopicConversationTurn(input: {
-  slug: string;
+  topic: PublishedTopicExecution;
   question: string;
   continuationToken?: string;
   signal: AbortSignal;
@@ -172,29 +167,7 @@ export async function streamTopicConversationTurn(input: {
     return;
   }
 
-  let topic;
-
-  try {
-    topic = await loadPublishedTopicExecution(input.slug);
-  } catch (error) {
-    if (error instanceof TopicCatalogUnavailableError) {
-      emit({
-        event: "error",
-        data: { retryable: true, code: "unavailable" },
-      });
-      return;
-    }
-
-    throw error;
-  }
-
-  if (!topic) {
-    emit({
-      event: "error",
-      data: { retryable: false, code: "start_new" },
-    });
-    return;
-  }
+  const { topic } = input;
 
   let conversationReferenceId: string | undefined;
 
@@ -224,33 +197,12 @@ export async function streamTopicConversationTurn(input: {
       conversationReferenceId,
     });
   } catch (error) {
-    if (error instanceof ConversationBusyError) {
-      emit({
-        event: "error",
-        data: { retryable: true, code: "retryable" },
-      });
-      return;
-    }
-
-    if (error instanceof ConversationBlockedError) {
-      emit({
-        event: "error",
-        data: { retryable: false, code: "start_new" },
-      });
-      return;
-    }
-
-    if (error instanceof ConversationPersistenceError) {
-      emit({
-        event: "error",
-        data: { retryable: true, code: "retryable" },
-      });
-      return;
-    }
-
     emit({
       event: "error",
-      data: { retryable: true, code: "retryable" },
+      data:
+        error instanceof ConversationBlockedError
+          ? { retryable: false, code: "start_new" }
+          : { retryable: true, code: "retryable" },
     });
     return;
   }

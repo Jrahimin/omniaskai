@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { splitAnswerSegments } from "./conversation-answer-text";
+import { renderInlineMarkdown, splitAnswerSegments } from "./conversation-answer-text";
 
 describe("splitAnswerSegments", () => {
   it("keeps a plain paragraph intact", () => {
@@ -28,13 +28,27 @@ describe("splitAnswerSegments", () => {
     ]);
   });
 
-  it("splits numbered heads packed onto one line", () => {
-    const segments = splitAnswerSegments(
-      "1. **Income from employment** 2. **Income from rent** 3. **Income from agriculture**",
-    );
+  it("never splits a sentence at a number inside a list item", () => {
+    expect(
+      splitAnswerSegments(
+        "1. See section 16. It covers salary.\n2. File by 30 November 2025. Late filing costs more.",
+      ),
+    ).toEqual([
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          { n: "1", text: "See section 16. It covers salary." },
+          { n: "2", text: "File by 30 November 2025. Late filing costs more." },
+        ],
+      },
+    ]);
+  });
 
-    expect(segments[0]?.type).toBe("list");
-    expect(segments[0] && segments[0].type === "list" ? segments[0].items.length : 0).toBe(3);
+  it("keeps multiplication signs as written", () => {
+    expect(renderInlineMarkdown("3,00,000 * 10% * 1 = 30,000").join("")).toBe(
+      "3,00,000 * 10% * 1 = 30,000",
+    );
   });
 
   it("parses a markdown table instead of leaving pipe syntax", () => {

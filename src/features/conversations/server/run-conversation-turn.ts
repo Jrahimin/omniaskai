@@ -9,7 +9,6 @@ import {
   tokenDeltaFrom,
 } from "./ape-stream-events";
 import { logApeHttpFailure } from "./ape-upstream-log";
-import { STREAM_DEADLINE_MS } from "./conversation-turn-persistence";
 
 export const CONVERSATION_TURN_ERROR_CODES = [
   "retryable",
@@ -77,7 +76,6 @@ export type RunConversationTurnInput = {
 export async function runConversationTurn(
   input: RunConversationTurnInput,
 ): Promise<void> {
-  const combinedSignal = combineSignals(input.signal, STREAM_DEADLINE_MS);
   let apeConversationId = input.apeConversationId;
 
   // A stopped or failed turn is recorded and the conversation stays usable.
@@ -97,7 +95,7 @@ export async function runConversationTurn(
     try {
       apeConversationId = await input.gateway.createConversation(
         input.projectId,
-        combinedSignal,
+        input.signal,
       );
     } catch {
       apeConversationId = undefined;
@@ -133,7 +131,7 @@ export async function runConversationTurn(
       input.projectId,
       apeConversationId,
       input.question,
-      combinedSignal,
+      input.signal,
     );
   } catch {
     await fail("unknown");
@@ -208,7 +206,7 @@ export async function runConversationTurn(
           await fail("unknown");
         }
       },
-      combinedSignal,
+      input.signal,
     );
   } catch {
     // A dropped connection, Stop or the deadline is recorded below.
@@ -232,12 +230,4 @@ function startNewError(): ConversationTurnClientEvent {
     event: "error",
     data: { retryable: false, code: "start_new" },
   };
-}
-
-function combineSignals(signal: AbortSignal, deadlineMs: number): AbortSignal {
-  if (typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function") {
-    return AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]);
-  }
-
-  return signal;
 }

@@ -78,4 +78,15 @@ describe("presentConversationSource", () => {
     expect(presented.excerpt).toBeUndefined();
     expect(presented.excerptUnclear).toBe(true);
   });
+
+  it("shows a legal passage with several section signs", () => {
+    const presented = presentConversationSource({
+      title: "Income Tax Act",
+      excerpt: "See § 16, § 17 and § 18.",
+      fallbackTitle: "Source document",
+    });
+
+    expect(presented.excerpt).toBe("See § 16, § 17 and § 18.");
+    expect(presented.excerptUnclear).toBe(false);
+  });
 });

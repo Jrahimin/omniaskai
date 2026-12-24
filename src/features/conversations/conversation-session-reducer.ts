@@ -91,7 +91,6 @@ export function workspaceSessionReducer(
           sourceIds: action.payload.sourceIds,
           notices: action.payload.notices,
           partial: action.payload.partial,
-          sourceProvenance: action.payload.sourceProvenance,
           retryable: undefined,
           publicOperationId: action.payload.operationId,
         })),

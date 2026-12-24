@@ -47,46 +47,45 @@ export function splitAnswerSegments(text: string): AnswerSegment[] {
     const raw = lines[index] ?? "";
     index += 1;
 
-    for (const line of explodeLine(raw)) {
-      const heading = line.match(/^#{1,3}\s+(.+)$/);
-      if (heading?.[1]) {
-        flushParagraph();
-        flushList();
-        segments.push({ type: "heading", text: heading[1].trim() });
-        continue;
-      }
-
-      const numbered = line.match(/^(\d+)\.\s+(.+)$/);
-      if (numbered?.[1] && numbered[2]) {
-        flushParagraph();
-        if (!list || !list.ordered) {
-          flushList();
-          list = { ordered: true, items: [] };
-        }
-        list.items.push({ n: numbered[1], text: numbered[2].trim() });
-        continue;
-      }
-
-      const bullet = line.match(/^[-*]\s+(.+)$/);
-      if (bullet?.[1]) {
-        flushParagraph();
-        if (!list || list.ordered) {
-          flushList();
-          list = { ordered: false, items: [] };
-        }
-        list.items.push({ text: bullet[1].trim() });
-        continue;
-      }
-
-      if (line.trim() === "") {
-        flushParagraph();
-        flushList();
-        continue;
-      }
-
+    const line = raw.trim();
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    if (heading?.[1]) {
+      flushParagraph();
       flushList();
-      paragraph.push(line.trim());
+      segments.push({ type: "heading", text: heading[1].trim() });
+      continue;
     }
+
+    const numbered = line.match(/^(\d+)\.\s+(.+)$/);
+    if (numbered?.[1] && numbered[2]) {
+      flushParagraph();
+      if (!list || !list.ordered) {
+        flushList();
+        list = { ordered: true, items: [] };
+      }
+      list.items.push({ n: numbered[1], text: numbered[2].trim() });
+      continue;
+    }
+
+    const bullet = line.match(/^[-*]\s+(.+)$/);
+    if (bullet?.[1]) {
+      flushParagraph();
+      if (!list || list.ordered) {
+        flushList();
+        list = { ordered: false, items: [] };
+      }
+      list.items.push({ text: bullet[1].trim() });
+      continue;
+    }
+
+    if (line === "") {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+
+    flushList();
+    paragraph.push(line);
   }
 
   flushParagraph();
@@ -95,15 +94,11 @@ export function splitAnswerSegments(text: string): AnswerSegment[] {
 }
 
 export function renderInlineMarkdown(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
 
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return <strong key={index}>{part.slice(2, -2)}</strong>;
-    }
-
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={index}>{part.slice(1, -1)}</em>;
     }
 
     return part;
@@ -269,21 +264,4 @@ function isTableSeparator(line: string): boolean {
 function splitCells(line: string): string[] {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
   return trimmed.split("|").map((cell) => cell.trim());
-}
-
-function explodeLine(line: string): string[] {
-  const trimmed = line.trim();
-
-  if (!trimmed) {
-    return [""];
-  }
-
-  if (/^\d+\.\s/.test(trimmed) && /\s+\d+\.\s/.test(trimmed)) {
-    return trimmed
-      .split(/(?=\d+\.\s)/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-  }
-
-  return [trimmed];
 }

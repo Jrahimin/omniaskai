@@ -216,11 +216,11 @@ describe("streamApeMessage", () => {
       controller.signal,
     );
 
-    expect(APE_REQUEST_TIMEOUT_MS).toBe(120_000);
+    expect(APE_REQUEST_TIMEOUT_MS).toBe(150_000);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
-      120_000,
-      120_000,
-      120_000,
+      150_000,
+      150_000,
+      150_000,
     ]);
     controller.abort();
     expect(streamSignal?.aborted).toBe(true);

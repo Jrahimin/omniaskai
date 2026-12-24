@@ -1,11 +1,5 @@
 export type SourceKind = "knowledge" | "web";
 
-export type SourceProvenance =
-  | "knowledge"
-  | "web"
-  | "knowledge_and_web"
-  | "none";
-
 export type ConversationSource = {
   id: string;
   index: number;
@@ -59,7 +53,6 @@ export type AssistantTurn = {
   step?: AnswerStep;
   notices?: string[];
   partial?: boolean;
-  sourceProvenance?: SourceProvenance;
   retryable?: boolean;
   publicOperationId?: string;
 };
@@ -81,7 +74,6 @@ export type ConversationTurnFinal = {
   blocks: AnswerBlock[];
   sources: ConversationSource[];
   sourceIds: string[];
-  sourceProvenance: SourceProvenance;
   notices: string[];
   partial: boolean;
   operationId?: string;

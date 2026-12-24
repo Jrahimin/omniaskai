@@ -123,7 +123,6 @@ describe("runConversationTurn", () => {
     const last = events.at(-1);
     expect(last?.event).toBe("final");
     if (last?.event === "final") {
-      expect(last.data.sourceProvenance).toBe("knowledge");
       expect(last.data.operationId).toBe(OPERATION_ID);
     }
     expect(JSON.stringify(events)).not.toContain(APE_CONVERSATION_ID);

@@ -33,7 +33,7 @@ Content-only publication preserves continuation. Remap or unpublish increments `
 
 If PostgreSQL fails before APE, the turn is retryable and APE is not called. If final persistence fails, the answer is still delivered without `operationId` and the failure is logged.
 
-A stopped or failed turn is recorded as `failed` or `unknown` and the conversation stays usable. The thread offers **Try again** for a failed turn; Stop returns the question to the composer. An expired running operation (beyond the 120s APE deadline) becomes `unknown` and the next turn proceeds. Concurrent running operations are rejected.
+A stopped or failed turn is recorded as `failed` or `unknown` and the conversation stays usable. The thread offers **Try again** for a failed turn; Stop returns the question to the composer. An expired running operation (beyond the 150s turn limit) becomes `unknown` and the next turn proceeds. Concurrent running operations are rejected.
 
 A conversation ends only when the platform returns 404 for it, or the topic is unpublished or remapped.
 
@@ -43,11 +43,13 @@ APE stores the question before it starts work, so a retried or stopped question 
 
 | APE outcome | UI |
 | --- | --- |
-| `insufficient_evidence_reason` present | insufficient; no “Based on …” cue |
+| `insufficient_evidence_reason` present and no citations | insufficient; no “Based on …” cue |
 | `grounded === null` (clarifying question) | completed; shown as an ordinary reply the user can answer |
 | `grounded === true` | grounded; “Based on N sources · M references” only when citations exist |
 | otherwise | completed; never the “Based on …” cue, even if web citations exist |
 | stream / upstream failure | bounded error with **Try again**; **New conversation** only when the conversation has ended |
+
+Citations are placed from the platform's `[n]` markers, which give the position in its `citations` list. A partial answer that carries a reason keeps its sources. Only the assistant message id is required of the `done` event; a detail that cannot be read is left out rather than failing the answer.
 
 The browser never receives unformatted text. The platform releases the answer only after checking it, so the thread shows the current step and elapsed seconds, then reveals the formatted answer from its first line. The question stays at the top of the view.
 
@@ -84,6 +86,6 @@ src/app/api/topics/[slug]/conversation-turns/route.ts
 - Continuation accepts a failed or unknown last operation while the conversation is open
 - Reservation re-reads publication, mapping, and epoch under lock; a stale snapshot after unpublish/remap cannot start APE work
 - Persist-created fails closed when the reference is already blocked
-- Admin APE reads and answer streams share a 120-second deadline. Admin reads surface unavailable on timeout
+- Admin APE reads and answer streams share a 150-second limit, longer than the platform's own 120 seconds. Admin reads surface unavailable on timeout
 - Content-only publish preserves continuation; remap/unpublish invalidates it
 - Network payloads contain no APE key, project id, or raw APE conversation id

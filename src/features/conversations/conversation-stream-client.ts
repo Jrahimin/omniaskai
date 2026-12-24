@@ -63,11 +63,7 @@ export async function readConversationTurnStream(
       if (frame.event === "final") {
         settled = true;
 
-        if (isMappedFinal(frame.data)) {
-          handlers.onFinal(frame.data);
-        } else {
-          handlers.onError(true);
-        }
+        handlers.onFinal(frame.data as ConversationTurnFinal);
 
         return;
       }
@@ -90,16 +86,4 @@ export async function readConversationTurnStream(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-function isMappedFinal(value: unknown): value is ConversationTurnFinal {
-  return (
-    isRecord(value) &&
-    (value.status === "grounded" ||
-      value.status === "completed" ||
-      value.status === "insufficient") &&
-    Array.isArray(value.blocks) &&
-    Array.isArray(value.sources) &&
-    Array.isArray(value.sourceIds)
-  );
 }
