@@ -1,3 +1,5 @@
+import type { AnswerStep } from "../conversation";
+
 export type ApeSourceKind = "knowledge" | "web";
 
 export type ApeSourceProvenance =
@@ -29,6 +31,8 @@ export type ApeCitationSnapshot = {
   source_title?: string | null;
   source_type?: string | null;
   source_published_date?: string | null;
+  source_revision_label?: string | null;
+  source_lifecycle_status?: string | null;
   source_kind?: ApeSourceKind;
   web_title?: string | null;
   web_url?: string | null;
@@ -41,9 +45,13 @@ export type ApeDoneEvent = {
   assistant_message_id: string;
   citations: ApeCitationSnapshot[];
   claims: ApeAnswerClaim[];
-  grounded: boolean;
+  /** `null` when the platform asks a clarifying question. */
+  grounded: boolean | null;
   insufficient_evidence_reason: string | null;
   source_provenance: ApeSourceProvenance;
+  /** Limitations the platform words in the language of the question. */
+  notices?: { text: string }[] | null;
+  terminal_outcome?: { outcome: string } | null;
 };
 
 export type ApeTokenEvent = {
@@ -76,7 +84,7 @@ export function asApeDoneEvent(data: unknown): ApeDoneEvent | undefined {
     !data.citations.every(isApeCitationSnapshot) ||
     !Array.isArray(data.claims) ||
     !data.claims.every(isApeAnswerClaim) ||
-    typeof data.grounded !== "boolean" ||
+    (data.grounded !== null && typeof data.grounded !== "boolean") ||
     !isNullableString(data.insufficient_evidence_reason) ||
     !isApeSourceProvenance(data.source_provenance)
   ) {
@@ -84,6 +92,23 @@ export function asApeDoneEvent(data: unknown): ApeDoneEvent | undefined {
   }
 
   return data as ApeDoneEvent;
+}
+
+const STEP_BY_STAGE: Record<string, AnswerStep> = {
+  understanding_request: "understanding",
+  finding_relevant_sources: "searching",
+  finding_cited_passages: "searching",
+  checking_source_versions: "searching",
+  checking_source_applicability: "searching",
+  checking_missing_details: "searching",
+  generating_answer: "writing",
+  verifying_citations: "checking",
+};
+
+export function answerStepFrom(data: unknown): AnswerStep | undefined {
+  return isRecord(data) && typeof data.stage === "string"
+    ? STEP_BY_STAGE[data.stage]
+    : undefined;
 }
 
 export function tokenDeltaFrom(data: unknown): string | undefined {

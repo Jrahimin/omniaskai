@@ -17,6 +17,10 @@ export function mapApeDoneToFinal(
   sourceScope: string,
 ): ConversationTurnFinal {
   const sourceProvenance = done.source_provenance;
+  const notices = [
+    ...new Set((done.notices ?? []).map((notice) => notice.text)),
+  ].filter((text) => text && !content.includes(text));
+  const partial = done.terminal_outcome?.outcome === "partial";
 
   if (done.insufficient_evidence_reason) {
     const trimmed = stripCitationMarkers(content);
@@ -37,7 +41,8 @@ export function mapApeDoneToFinal(
       sources: [],
       sourceIds: [],
       sourceProvenance,
-      followUps: [],
+      notices,
+    partial,
     };
   }
 
@@ -58,7 +63,8 @@ export function mapApeDoneToFinal(
     sources,
     sourceIds: sources.map((source) => source.id),
     sourceProvenance,
-    followUps: [],
+    notices,
+    partial,
   };
 }
 
@@ -121,7 +127,6 @@ function mapCitation(
       id,
       index,
       title: title ?? href ?? "Web source",
-      shortLabel: hostname ?? shorten(title ?? "Web"),
       publisher: hostname,
       excerpt: present(citation.excerpt),
       href,
@@ -137,17 +142,14 @@ function mapCitation(
     return undefined;
   }
 
-  const resolvedTitle = title ?? "Source";
   return {
     id,
     index,
-    title: resolvedTitle,
-    shortLabel: shorten(resolvedTitle),
-    year: yearFromDate(citation.source_published_date),
-    locator:
-      typeof citation.page_number === "number"
-        ? `p. ${citation.page_number}`
-        : undefined,
+    title: title ?? "Source",
+    edition: editionLabel(citation.source_revision_label),
+    publishedDate: present(citation.source_published_date),
+    page: citation.page_number ?? undefined,
+    retired: citation.source_lifecycle_status === "retired" || undefined,
     excerpt: present(citation.excerpt),
     kind: "knowledge",
   };
@@ -243,15 +245,10 @@ function present(value: string | null | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-function yearFromDate(value: string | null | undefined): string | undefined {
-  const raw = present(value);
-
-  if (!raw) {
-    return undefined;
-  }
-
-  const match = raw.match(/^(\d{4})/);
-  return match?.[1];
+// "Captured 2026-12-13" records when we collected a file, not its edition.
+function editionLabel(value: string | null | undefined): string | undefined {
+  const label = present(value);
+  return label && !/^captured\b/i.test(label) ? label : undefined;
 }
 
 function safeHttpUrl(value: string | null | undefined): string | undefined {
@@ -283,12 +280,4 @@ function hostnameOf(href: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function shorten(value: string): string {
-  if (value.length <= 28) {
-    return value;
-  }
-
-  return `${value.slice(0, 27)}…`;
 }

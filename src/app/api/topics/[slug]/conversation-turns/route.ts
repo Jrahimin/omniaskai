@@ -66,7 +66,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         });
       } catch {
         enqueue(
-          'event: error\ndata: {"retryable":false,"code":"unavailable"}\n\n',
+          'event: error\ndata: {"retryable":true,"code":"unavailable"}\n\n',
         );
       } finally {
         controller.close();

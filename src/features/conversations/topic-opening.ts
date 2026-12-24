@@ -8,24 +8,22 @@ export type TopicOpeningCard = {
 };
 
 export type TopicOpening = {
-  eyebrow: string;
   title: string;
   body: string;
-  promise: string;
   starterLabel: string;
   cards: TopicOpeningCard[];
   starterHint: string;
   coverageTitle: string;
   coverageBody: string;
   coverageReview?: string;
-  coverageYear?: string;
   coverageNote: string;
+  disclaimer: string;
   guideQuestions: string[];
 };
 
 const incomeTaxCards: Record<Locale, TopicOpeningCard[]> = {
   en: [
-    { title: "Tax-free income", question: "What is the tax-free income limit for my assessment year?" },
+    { title: "Tax-free income", question: "What is the general tax-free limit, and who gets a higher one?" },
     { title: "Do I need to file?", question: "I have a TIN. Do I need to submit a return if no tax is due?" },
     {
       title: "Understand salary income",
@@ -42,7 +40,7 @@ const incomeTaxCards: Record<Locale, TopicOpeningCard[]> = {
     { title: "Get ready to file", question: "What documents should I gather before preparing my return?" },
   ],
   bn: [
-    { title: "করমুক্ত আয়ের সীমা", question: "আমার করবর্ষে করমুক্ত আয়ের সীমা কত?" },
+    { title: "করমুক্ত আয়ের সীমা", question: "সাধারণ করমুক্ত আয়ের সীমা কত, আর কারা বেশি সীমা পান?" },
     { title: "রিটার্ন দিতে হবে?", question: "টিআইএন আছে, কর না এলেও কি রিটার্ন দিতে হবে?" },
     {
       title: "বেতনের আয় বুঝুন",
@@ -73,27 +71,16 @@ export function resolveTopicOpening(input: {
     : input.starters.map((question) => ({ title: question, question }));
 
   return {
-    eyebrow: tax
-      ? input.locale === "bn"
-        ? "উৎসসহ আয়কর আলোচনা"
-        : "A source-led tax conversation"
-      : input.locale === "bn"
-        ? "উৎসভিত্তিক আলোচনা"
-        : "A source-led conversation",
     title: tax ? input.copy.taxOpeningTitle : input.copy.emptyTitle,
     body: tax ? input.copy.taxOpeningBody : input.identity.aboutBody || input.copy.emptyBody,
-    promise:
-      input.locale === "bn"
-        ? "প্রশ্ন করুন · উত্তর বুঝুন · উদ্ধৃত অংশ যাচাই করুন"
-        : "Ask naturally · Understand the answer · Inspect cited passages",
     starterLabel: input.copy.startersLabel,
     cards,
     starterHint: input.copy.starterHint,
     coverageTitle: input.copy.coverageTitle,
     coverageBody: input.identity.sourceDescription,
     coverageReview: input.identity.knowledgeReviewDateLabel,
-    coverageYear: tax ? input.copy.yearCoverageUnverified : undefined,
     coverageNote: input.copy.coverageNote,
+    disclaimer: tax ? input.copy.taxDisclaimer : input.copy.disclaimer,
     guideQuestions: cards.slice(0, 3).map((card) => card.question),
   };
 }

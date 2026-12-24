@@ -18,31 +18,44 @@ History remains **page-session** in the browser. PostgreSQL stores only lightwei
 
 ## Live turn
 
-The browser POSTs `{ question, continuationToken? }` to `/api/topics/[slug]/conversation-turns`. SSE event names stay `conversation` / `token` / `final` / `error`.
+The browser POSTs `{ question, continuationToken? }` to `/api/topics/[slug]/conversation-turns`. SSE event names are `conversation` / `progress` / `final` / `error`.
 
 1. Resolve the published topic and APE mapping from PostgreSQL
 2. Open a v2 token to a local `conversation_reference` (legacy v1 tokens are rejected)
 3. Reserve the reference and a running operation **before** calling APE
 4. Persist a newly created APE conversation id before the first message
-5. Stream the answer; `final` may include a public `operationId`
+5. Relay `progress` steps (`understanding`, `searching`, `writing`, `checking`), then send the finished answer once in `final`, which may include a public `operationId`
 6. Errors carry `{ retryable, code }` (`retryable` | `start_new` | `unavailable`)
 
 APE project and conversation UUIDs never appear in public payloads. The sealed token contains the local conversation-reference ID, topic ID, and expiry.
 
 Content-only publication preserves continuation. Remap or unpublish increments `conversation_epoch` and blocks the old token.
 
-If PostgreSQL fails before APE, the turn is retryable and APE is not called. If final persistence fails, the answer is still delivered without `operationId`, continuation is blocked, and the failure is logged.
+If PostgreSQL fails before APE, the turn is retryable and APE is not called. If final persistence fails, the answer is still delivered without `operationId` and the failure is logged.
 
-Expired running operations (beyond the 120s APE deadline) become `unknown` and block continuation. Concurrent running operations are rejected.
+A stopped or failed turn is recorded as `failed` or `unknown` and the conversation stays usable. The thread offers **Try again** for a failed turn; Stop returns the question to the composer. An expired running operation (beyond the 120s APE deadline) becomes `unknown` and the next turn proceeds. Concurrent running operations are rejected.
+
+A conversation ends only when the platform returns 404 for it, or the topic is unpublished or remapped.
+
+APE stores the question before it starts work, so a retried or stopped question can appear twice in the APE transcript.
 
 ## Classification
 
 | APE outcome | UI |
 | --- | --- |
 | `insufficient_evidence_reason` present | insufficient; no “Based on …” cue |
+| `grounded === null` (clarifying question) | completed; shown as an ordinary reply the user can answer |
 | `grounded === true` | grounded; “Based on N sources · M references” only when citations exist |
 | otherwise | completed; never the “Based on …” cue, even if web citations exist |
-| stream / upstream failure | bounded error; start a new conversation when the outcome is ambiguous |
+| stream / upstream failure | bounded error with **Try again**; **New conversation** only when the conversation has ended |
+
+The browser never receives unformatted text. The platform releases the answer only after checking it, so the thread shows the current step and elapsed seconds, then reveals the formatted answer from its first line. The question stays at the top of the view.
+
+`final.notices` carries the platform's own warnings and `final.partial` marks an answer that covers only part of the question. Both appear under the answer.
+
+Sources show edition, publication date, page and whether the document is retired. Passages keep their lines and tables, and end with `…` when the platform cut them short. There is no link when we have none.
+
+Starter and **Explore next** questions are sent with one tap.
 
 Feedback is a page-session capability: `POST /api/conversation-turns/[operationId]/feedback` with `{ continuationToken, rating: "up" | "down" | null }`. The token’s conversation must own the completed operation. `null` removes the rating. Failed final persistence omits `operationId`, so those answers are not feedback-eligible.
 
@@ -65,10 +78,10 @@ src/app/api/topics/[slug]/conversation-turns/route.ts
 ## Verification
 
 - Token v2 round-trip; reject v1, tamper, expiry, and topic mismatch
-- Create failure is retryable; persist-created failure does not stream
-- Ambiguous transport, malformed SSE, and interruption block continuation
-- Concurrent running operations and expired running operations (expired commits unknown + blocked; late completion is rejected)
-- Continuation rejects failed/unknown last operations even if the conversation is still open
+- Create failure is retryable; persist-created failure does not stream and is retryable
+- Ambiguous transport, malformed SSE, and interruption are recorded and leave the conversation usable
+- Concurrent running operations are rejected; an expired one commits `unknown`, the next turn proceeds, and late completion is rejected
+- Continuation accepts a failed or unknown last operation while the conversation is open
 - Reservation re-reads publication, mapping, and epoch under lock; a stale snapshot after unpublish/remap cannot start APE work
 - Persist-created fails closed when the reference is already blocked
 - Admin APE reads and answer streams share a 120-second deadline. Admin reads surface unavailable on timeout

@@ -91,6 +91,8 @@ describe("runConversationTurn", () => {
     const createConversation = vi.fn(async () => APE_CONVERSATION_ID);
     const streamMessage = vi.fn(async () =>
       sseResponse([
+        encodeSseEvent("progress", { event: "progress", stage: "claim_check" }),
+        encodeSseEvent("progress", { event: "progress", stage: "verifying_citations" }),
         encodeSseEvent("token", { event: "token", delta: "Hello" }),
         groundedDone(),
       ]),
@@ -106,6 +108,13 @@ describe("runConversationTurn", () => {
 
     expect(createConversation).toHaveBeenCalledOnce();
     expect(persistCreatedConversation).toHaveBeenCalledWith(APE_CONVERSATION_ID);
+    // Known stages are relayed; the text arrives only as the finished answer.
+    expect(events.map((event) => event.event)).toEqual([
+      "conversation",
+      "progress",
+      "final",
+    ]);
+    expect(events[1]?.data).toEqual({ step: "checking" });
     expect(streamMessage).toHaveBeenCalledOnce();
     expect(events[0]).toMatchObject({
       event: "conversation",
@@ -174,10 +183,10 @@ describe("runConversationTurn", () => {
     expect(streamMessage).not.toHaveBeenCalled();
     expect(persistFailed).toHaveBeenCalledWith({
       state: "unknown",
-      blockConversation: true,
+      blockConversation: false,
     });
     expect(events).toEqual([
-      { event: "error", data: { retryable: false, code: "start_new" } },
+      { event: "error", data: { retryable: true, code: "retryable" } },
     ]);
   });
 
@@ -209,7 +218,7 @@ describe("runConversationTurn", () => {
     }
   });
 
-  it("emits conversation then a non-retryable error when create succeeds and the stream fails", async () => {
+  it("emits conversation then a retryable error when create succeeds and the stream fails", async () => {
     const { events, emit } = collectEvents();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const persistFailed = vi.fn(async () => undefined);
@@ -238,7 +247,7 @@ describe("runConversationTurn", () => {
     expect(events.map((event) => event.event)).toEqual(["conversation", "error"]);
     expect(events.at(-1)).toEqual({
       event: "error",
-      data: { retryable: false, code: "start_new" },
+      data: { retryable: true, code: "retryable" },
     });
     expect(JSON.stringify(events.at(-1))).not.toContain("req-503");
     expect(errorSpy).toHaveBeenCalledWith(
@@ -251,13 +260,13 @@ describe("runConversationTurn", () => {
       }),
     );
     expect(persistFailed).toHaveBeenCalledWith({
-      state: "unknown",
-      blockConversation: true,
+      state: "failed",
+      blockConversation: false,
     });
     errorSpy.mockRestore();
   });
 
-  it("treats a generic upstream SSE error as a start-new client error", async () => {
+  it("treats a generic upstream SSE error as a retryable client error", async () => {
     const { events, emit } = collectEvents();
 
     await runConversationTurn(
@@ -303,12 +312,110 @@ describe("runConversationTurn", () => {
 
     expect(events.map((event) => event.event)).toEqual([
       "conversation",
-      "token",
       "error",
     ]);
     expect(events.at(-1)).toEqual({
       event: "error",
+      data: { retryable: true, code: "retryable" },
+    });
+  });
+
+  it("completes a clarifying question, which the platform marks grounded: null", async () => {
+    const { events, emit } = collectEvents();
+    const persistCompleted = vi.fn(async () => "recorded" as const);
+    const persistFailed = vi.fn(async () => undefined);
+
+    await runConversationTurn(
+      baseInput({
+        apeConversationId: APE_CONVERSATION_ID,
+        gateway: {
+          createConversation: vi.fn(),
+          streamMessage: vi.fn(async () =>
+            sseResponse([
+              encodeSseEvent("token", { event: "token", delta: "Which year?" }),
+              encodeSseEvent("done", {
+                event: "done",
+                assistant_message_id: "aa0e8400-e29b-41d4-a716-446655440005",
+                grounded: null,
+                insufficient_evidence_reason: null,
+                source_provenance: "none",
+                citations: [],
+                claims: [],
+                finish_reason: "clarification",
+              }),
+            ]),
+          ),
+        },
+        emit,
+        lifecycle: { persistCompleted, persistFailed },
+      }),
+    );
+
+    expect(events.map((event) => event.event)).toEqual([
+      "conversation",
+      "final",
+    ]);
+    expect(persistCompleted).toHaveBeenCalledWith(
+      expect.objectContaining({ classification: "completed" }),
+    );
+    expect(persistFailed).not.toHaveBeenCalled();
+  });
+
+  it("ends the conversation only when the platform no longer has it", async () => {
+    const { events, emit } = collectEvents();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const persistFailed = vi.fn(async () => undefined);
+
+    await runConversationTurn(
+      baseInput({
+        apeConversationId: APE_CONVERSATION_ID,
+        gateway: {
+          createConversation: vi.fn(),
+          streamMessage: vi.fn(async () => new Response(null, { status: 404 })),
+        },
+        emit,
+        lifecycle: { persistFailed },
+      }),
+    );
+
+    expect(events.at(-1)).toEqual({
+      event: "error",
       data: { retryable: false, code: "start_new" },
+    });
+    expect(persistFailed).toHaveBeenCalledWith({
+      state: "failed",
+      blockConversation: true,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("records a turn stopped mid-stream so it is not left running", async () => {
+    const { events, emit } = collectEvents();
+    const persistFailed = vi.fn(async () => undefined);
+    const controller = new AbortController();
+
+    await runConversationTurn(
+      baseInput({
+        signal: controller.signal,
+        apeConversationId: APE_CONVERSATION_ID,
+        gateway: {
+          createConversation: vi.fn(),
+          streamMessage: vi.fn(async () => {
+            // The next read returns quietly instead of throwing.
+            controller.abort();
+            return sseResponse([groundedDone()]);
+          }),
+        },
+        emit,
+        lifecycle: { persistFailed },
+      }),
+    );
+
+    expect(events.map((event) => event.event)).toEqual(["conversation"]);
+    expect(persistFailed).toHaveBeenCalledOnce();
+    expect(persistFailed).toHaveBeenCalledWith({
+      state: "unknown",
+      blockConversation: false,
     });
   });
 
@@ -339,7 +446,7 @@ describe("runConversationTurn", () => {
     expect(events).toEqual([]);
     expect(persistFailed).toHaveBeenCalledWith({
       state: "unknown",
-      blockConversation: true,
+      blockConversation: false,
     });
   });
 });

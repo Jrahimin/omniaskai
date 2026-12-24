@@ -46,7 +46,6 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 type ReserveOutcome =
   | { status: "reserved"; value: ReservedConversationTurn }
-  | { status: "expired" }
   | { status: "busy" }
   | { status: "blocked" };
 
@@ -148,30 +147,18 @@ export async function reserveConversationTurn(input: {
               finishedAt: now,
             })
             .where(eq(conversationTurnOperation.id, running.id));
-          await tx
-            .update(conversationReference)
-            .set({ executionState: "blocked", lastActivityAt: now })
-            .where(eq(conversationReference.id, reference.id));
-          return { status: "expired" };
+        } else {
+          return { status: "busy" };
         }
-
-        return { status: "busy" };
       }
 
       const lastRows = await tx
-        .select({
-          sequence: conversationTurnOperation.sequence,
-          state: conversationTurnOperation.state,
-        })
+        .select({ sequence: conversationTurnOperation.sequence })
         .from(conversationTurnOperation)
         .where(eq(conversationTurnOperation.conversationId, reference.id))
         .orderBy(desc(conversationTurnOperation.sequence))
         .limit(1);
       const last = lastRows[0];
-
-      if (last && (last.state === "failed" || last.state === "unknown")) {
-        return { status: "blocked" };
-      }
 
       if (!reference.capturedApeConversationId) {
         return { status: "blocked" };
@@ -332,7 +319,7 @@ export async function completeTurnOperation(input: {
       conversationReferenceId: input.conversationReferenceId,
       operationId: input.operationId,
       state: "unknown",
-      blockConversation: true,
+      blockConversation: false,
     });
     return "unrecorded";
   }

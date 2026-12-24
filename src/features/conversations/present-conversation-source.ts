@@ -19,7 +19,9 @@ export function presentConversationSource(input: {
   const titleUnclear = !isReadableTitle(rawTitle);
   const title = titleUnclear
     ? hostnameLabel(input.href) ?? input.fallbackTitle
-    : rawTitle.replace(/^Microsoft Word\s*[-–—:]\s*/i, "");
+    : rawTitle
+        .replace(/^Microsoft Word\s*[-–—:]\s*/i, "")
+        .replace(/[\s(,·–—-]*captured\s+\d{4}-\d{2}-\d{2}\)?$/i, "");
 
   const cleaned = cleanExcerpt(input.excerpt);
   const excerptUnclear = Boolean(input.excerpt?.trim()) && !cleaned;
@@ -60,7 +62,9 @@ function cleanExcerpt(value: string | undefined): string | undefined {
     value
       .replace(CITE_BLOCK, " ")
       .replace(INTERNAL_TOKEN, " ")
-      .replace(/\s+/g, " ")
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
       .trim(),
   );
 
@@ -68,7 +72,8 @@ function cleanExcerpt(value: string | undefined): string | undefined {
     return undefined;
   }
 
-  return completePassage(text);
+  // Say when the platform cut a passage short; never hide it.
+  return /[.!?।…"'”’|)\]:;]$/.test(text) ? text : `${text}…`;
 }
 
 function stripCrawlMeta(value: string): string {
@@ -81,27 +86,7 @@ function stripCrawlMeta(value: string): string {
       /^\d+(?:\.\d+)?\s*(?:years?|months?|weeks?|days?|hours?)\s+ago\.?\s*/i,
       "",
     )
-    .replace(/\s+/g, " ")
     .trim();
-}
-
-function completePassage(value: string): string | undefined {
-  const sentenceEnd = Math.max(
-    value.lastIndexOf("."),
-    value.lastIndexOf("!"),
-    value.lastIndexOf("?"),
-    value.lastIndexOf("।"),
-  );
-
-  if (sentenceEnd >= 12) {
-    return value.slice(0, sentenceEnd + 1).trim();
-  }
-
-  if (/[.!?।…"']$/.test(value)) {
-    return value;
-  }
-
-  return undefined;
 }
 
 function hostnameLabel(href: string | undefined): string | undefined {

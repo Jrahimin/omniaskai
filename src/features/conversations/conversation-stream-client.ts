@@ -1,12 +1,15 @@
-import type { ConversationTurnFinal } from "./conversation";
+import {
+  ANSWER_STEPS,
+  type AnswerStep,
+  type ConversationTurnFinal,
+} from "./conversation";
 import { readDecodedSse } from "./conversation-sse";
-import { createTokenDeltaBatcher } from "./conversation-token-batcher";
 
 export type BrowserTurnHandlers = {
   onConversation: (continuationToken: string) => void;
-  onToken: (delta: string) => void;
+  onProgress: (step: AnswerStep) => void;
   onFinal: (payload: ConversationTurnFinal) => void;
-  onError: (retryableBeforeAcceptance: boolean) => void;
+  onError: (retryable: boolean) => void;
 };
 
 export async function readConversationTurnStream(
@@ -15,13 +18,11 @@ export async function readConversationTurnStream(
   signal?: AbortSignal,
 ): Promise<void> {
   if (!response.body) {
-    handlers.onError(false);
+    handlers.onError(true);
     return;
   }
 
   let settled = false;
-  let conversationIssued = false;
-  const tokens = createTokenDeltaBatcher(handlers.onToken);
 
   await readDecodedSse(
     response.body,
@@ -37,24 +38,23 @@ export async function readConversationTurnStream(
             : undefined;
 
         if (token) {
-          conversationIssued = true;
           handlers.onConversation(token);
         } else {
           settled = true;
-          handlers.onError(false);
+          handlers.onError(true);
         }
 
         return;
       }
 
-      if (frame.event === "token") {
-        const delta =
-          isRecord(frame.data) && typeof frame.data.delta === "string"
-            ? frame.data.delta
-            : undefined;
+      if (frame.event === "progress") {
+        const data = frame.data;
+        const step = isRecord(data)
+          ? ANSWER_STEPS.find((item) => item === data.step)
+          : undefined;
 
-        if (typeof delta === "string") {
-          tokens.push(delta);
+        if (step) {
+          handlers.onProgress(step);
         }
 
         return;
@@ -62,12 +62,11 @@ export async function readConversationTurnStream(
 
       if (frame.event === "final") {
         settled = true;
-        tokens.flush();
 
         if (isMappedFinal(frame.data)) {
           handlers.onFinal(frame.data);
         } else {
-          handlers.onError(false);
+          handlers.onError(true);
         }
 
         return;
@@ -75,21 +74,17 @@ export async function readConversationTurnStream(
 
       if (frame.event === "error") {
         settled = true;
-        tokens.flush();
-        const retryable =
-          isRecord(frame.data) && typeof frame.data.retryable === "boolean"
-            ? frame.data.retryable
-            : !conversationIssued;
-        handlers.onError(retryable);
+        // Only an explicit server answer ends the conversation.
+        handlers.onError(
+          !(isRecord(frame.data) && frame.data.retryable === false),
+        );
       }
     },
     signal,
   );
 
-  tokens.flush();
-
   if (!settled && !signal?.aborted) {
-    handlers.onError(false);
+    handlers.onError(true);
   }
 }
 

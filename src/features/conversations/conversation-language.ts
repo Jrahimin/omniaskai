@@ -1,5 +1,7 @@
 import type { Locale } from "@/lib/locale/locale";
 
+import type { AnswerStep } from "./conversation";
+
 export type TopicIdentityCopy = {
   title: string;
   subtitle: string;
@@ -37,15 +39,12 @@ export type ConversationCopy = {
   today: string;
   previous7Days: string;
   sessionNote: string;
-  themeLight: string;
   collapseSidebar: string;
   expandSidebar: string;
   openHistory: string;
   closeHistory: string;
   topicsCrumb: string;
   aboutThisTopic: string;
-  aboutHeading: string;
-  closeAbout: string;
   basedOnEvidence: string;
   sources: string;
   inThisAnswer: string;
@@ -58,9 +57,6 @@ export type ConversationCopy = {
   evidenceNote: string;
   quickAnswer: string;
   viewSource: string;
-  requestSourceTitle: string;
-  requestSourceBody: string;
-  requestSourceAction: string;
     wasThisHelpful: string;
   helpful: string;
   notHelpful: string;
@@ -74,37 +70,27 @@ export type ConversationCopy = {
   taxOpeningTitle: string;
   taxOpeningBody: string;
   starterHint: string;
-  composerTitle: string;
-  composerFollowUpTitle: string;
-  composerBusyTitle: string;
   coverageTitle: string;
   coverageNote: string;
-  yearCoverageUnverified: string;
-  pendingLabel: string;
-  pendingSlow: string;
+  answerSteps: Record<AnswerStep, string>;
+  elapsedSeconds: string;
+  answerReady: string;
+  partialAnswer: string;
+  share: string;
+  pageLabel: string;
+  sourceRetired: string;
+  taxDisclaimer: string;
   stop: string;
   errorTitle: string;
   errorBody: string;
   retryableErrorBody: string;
+  tryAgain: string;
   closeSources: string;
-  openSources: string;
-  composerLanguage: string;
-  composerLanguageHint: string;
-  answerLanguage: string;
-  composerHint: string;
   citationLabel: string;
   excerptUnclear: string;
   sourceFallbackTitle: string;
-  conversationSourcesAction: string;
-  languageAuto: string;
-  languageEn: string;
-  languageBn: string;
-  languageBanglish: string;
-  attach: string;
-  voice: string;
   send: string;
   disclaimer: string;
-  unavailable: string;
   you: string;
   close: string;
   startersLabel: string;
@@ -127,15 +113,12 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     today: "Today",
     previous7Days: "Previous 7 days",
     sessionNote: "Temporary conversation. Reloading this tab starts fresh.",
-    themeLight: "Light",
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     openHistory: "Open conversations",
     closeHistory: "Close conversations",
     topicsCrumb: "Topics",
     aboutThisTopic: "Explore this space",
-    aboutHeading: "About this knowledge space",
-    closeAbout: "Close",
     basedOnEvidence: "Based on {sources} · {references}",
     sources: "Sources",
     inThisAnswer: "In this answer",
@@ -149,10 +132,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
       "Sources are selected automatically to support this answer.",
     quickAnswer: "Quick answer",
     viewSource: "View source",
-    requestSourceTitle: "Can't find what you need?",
-    requestSourceBody:
-      "Request a source and we will help find the right document.",
-    requestSourceAction: "Request a source",
     wasThisHelpful: "Was this helpful?",
     helpful: "Helpful",
     notHelpful: "Not helpful",
@@ -167,44 +146,39 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     taxOpeningTitle: "Understand the rule. See the source.",
     taxOpeningBody:
       "Ask about Bangladesh income tax in your own words. Get a clear explanation, then open the passage behind a cited claim.",
-    starterHint: "Choose a starting point. Make it your own.",
-    composerTitle: "Your question starts here",
-    composerFollowUpTitle: "Keep the conversation going",
-    composerBusyTitle: "Preparing your answer",
+    starterHint: "Tap one to ask it, or write your own below.",
     coverageTitle: "What this topic covers",
     coverageNote:
       "The review date is when this material was checked for OmniAskAI. It is not the year a rule applies. If the sources do not cover a year or a document, the answer should say so.",
-    yearCoverageUnverified: "Check the tax year in each source before using a rule.",
-    pendingLabel: "Finding relevant passages and preparing your answer…",
-    pendingSlow: "Still working through the sources. Thanks for waiting—your answer is on its way.",
+    answerSteps: {
+      understanding: "Understanding your question",
+      searching: "Finding the right passages",
+      writing: "Writing the answer",
+      checking: "Checking it against the sources",
+    },
+    elapsedSeconds: "{n}s",
+    answerReady: "Your answer is ready.",
+    partialAnswer: "This answer covers only part of your question.",
+    share: "Share",
+    pageLabel: "Page\u00a0{n}",
+    sourceRetired: "This document is no longer current",
+    taxDisclaimer:
+      "Not professional tax advice. Check the source before filing.",
     stop: "Stop",
     errorTitle: "This answer could not be shown",
     errorBody:
       "Something went wrong while preparing this reply. Start a new conversation, then ask again.",
     retryableErrorBody:
-      "The question was not accepted. You can try again here or start a new conversation.",
+      "Something went wrong before the answer arrived. Try again, or start a new conversation.",
+    tryAgain: "Try again",
     closeSources: "Close sources",
-    openSources: "Open sources",
-    composerLanguage: "Reply language",
-    composerLanguageHint:
-      "Answers follow the wording of the question. Interface language does not choose the answer language.",
-    answerLanguage: "Answers follow your question",
-    composerHint: "Enter to send · Shift+Enter for a new line",
     citationLabel: "Source {n}: {title}",
     excerptUnclear:
-      "This passage could not be displayed clearly. Open the original document.",
+      "This passage could not be displayed clearly.",
     sourceFallbackTitle: "Source document",
-    conversationSourcesAction: "Sources for this conversation",
-    languageAuto: "Auto",
-    languageEn: "EN",
-    languageBn: "বাং",
-    languageBanglish: "Banglish",
-    attach: "Attach",
-    voice: "Voice input",
     send: "Send",
     disclaimer:
       "OmniAskAI can make mistakes. Please verify important information.",
-    unavailable: "Original document link unavailable",
     you: "You",
     close: "Close",
     startersLabel: "Try asking",
@@ -253,15 +227,12 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     today: "আজ",
     previous7Days: "গত ৭ দিন",
     sessionNote: "অস্থায়ী আলোচনা। এই ট্যাব রিলোড করলে নতুন করে শুরু হয়।",
-    themeLight: "হালকা",
     collapseSidebar: "সাইডবার গুটিয়ে নিন",
     expandSidebar: "সাইডবার খুলুন",
     openHistory: "আলোচনা খুলুন",
     closeHistory: "আলোচনা বন্ধ করুন",
     topicsCrumb: "বিষয়",
     aboutThisTopic: "জ্ঞান-পরিসর দেখুন",
-    aboutHeading: "এই জ্ঞান-পরিসর সম্পর্কে",
-    closeAbout: "বন্ধ করুন",
     basedOnEvidence: "{sources} · {references} ভিত্তিতে",
     sources: "উৎস",
     inThisAnswer: "এই উত্তরের উৎস",
@@ -274,10 +245,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     evidenceNote: "উত্তরকে সমর্থন করতে উৎস স্বয়ংক্রিয়ভাবে বেছে নেওয়া হয়।",
     quickAnswer: "সংক্ষিপ্ত উত্তর",
     viewSource: "উৎস দেখুন",
-    requestSourceTitle: "যা খুঁজছেন তা পাচ্ছেন না?",
-    requestSourceBody:
-      "একটি উৎসের অনুরোধ করুন — সঠিক দলিল খুঁজে পেতে আমরা সাহায্য করব।",
-    requestSourceAction: "উৎস চান",
     wasThisHelpful: "এটি কি কাজে লেগেছে?",
     helpful: "কাজে লেগেছে",
     notHelpful: "কাজে লাগেনি",
@@ -292,43 +259,38 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     taxOpeningTitle: "নিয়ম বুঝুন। উৎস নিজেই দেখুন।",
     taxOpeningBody:
       "বাংলাদেশের আয়কর নিয়ে নিজের ভাষায় জিজ্ঞাসা করুন। সহজ উত্তর পড়ুন, তারপর উদ্ধৃত দাবির পেছনের অংশ খুলে দেখুন।",
-    starterHint: "একটি প্রশ্ন বেছে নিন, নিজের মতো বদলান।",
-    composerTitle: "আপনার প্রশ্ন এখানেই শুরু",
-    composerFollowUpTitle: "পরের প্রশ্নটি করুন",
-    composerBusyTitle: "আপনার উত্তর তৈরি হচ্ছে",
+    starterHint: "একটিতে চাপলেই প্রশ্নটি যাবে, অথবা নিচে নিজেরটি লিখুন।",
     coverageTitle: "এই বিষয় কী কভার করে",
     coverageNote:
       "পর্যালোচনার তারিখ মানে উপাদান কবে দেখা হয়েছে। সেটা নিয়ম যে বছরে প্রযোজ্য, সেটা নয়। উৎসে কোনো বছর বা দলিল না থাকলে উত্তরে সেটা বলা উচিত।",
-    yearCoverageUnverified: "নিয়ম প্রয়োগের আগে উৎসে করবর্ষ মিলিয়ে নিন।",
-    pendingLabel: "প্রাসঙ্গিক উৎস খুঁজে আপনার উত্তর তৈরি করা হচ্ছে…",
-    pendingSlow: "উৎসগুলো আরও ভালোভাবে দেখা হচ্ছে। অপেক্ষার জন্য ধন্যবাদ—উত্তর আসছে।",
+    answerSteps: {
+      understanding: "আপনার প্রশ্ন বোঝা হচ্ছে",
+      searching: "সঠিক অংশ খোঁজা হচ্ছে",
+      writing: "উত্তর লেখা হচ্ছে",
+      checking: "উৎসের সঙ্গে মিলিয়ে দেখা হচ্ছে",
+    },
+    elapsedSeconds: "{n} সে.",
+    answerReady: "আপনার উত্তর তৈরি।",
+    partialAnswer: "এই উত্তরে আপনার প্রশ্নের একটি অংশই আছে।",
+    share: "শেয়ার",
+    pageLabel: "পৃষ্ঠা\u00a0{n}",
+    sourceRetired: "এই দলিলটি এখন আর কার্যকর নয়",
+    taxDisclaimer:
+      "পেশাদার কর পরামর্শ নয়। রিটার্ন দেওয়ার আগে উৎস মিলিয়ে নিন।",
     stop: "থামান",
     errorTitle: "এই উত্তর দেখানো যায়নি",
     errorBody:
       "উত্তর তৈরি করতে গিয়ে সমস্যা হয়েছে। নতুন আলোচনা শুরু করে আবার জিজ্ঞাসা করুন।",
     retryableErrorBody:
-      "প্রশ্নটি গ্রহণ করা হয়নি। এখানেই আবার চেষ্টা করুন, অথবা নতুন আলোচনা শুরু করুন।",
+      "উত্তর আসার আগে সমস্যা হয়েছে। আবার চেষ্টা করুন, অথবা নতুন আলোচনা শুরু করুন।",
+    tryAgain: "আবার চেষ্টা করুন",
     closeSources: "উৎস বন্ধ করুন",
-    openSources: "উৎস খুলুন",
-    composerLanguage: "উত্তরের ভাষা",
-    composerLanguageHint:
-      "উত্তর প্রশ্নের ভাষা অনুসরণ করে। পাতার ভাষা উত্তরের ভাষা ঠিক করে না।",
-    answerLanguage: "উত্তর আপনার প্রশ্ন অনুসরণ করে",
-    composerHint: "পাঠাতে Enter · নতুন লাইনে Shift+Enter",
     citationLabel: "উৎস {n}: {title}",
-    excerptUnclear: "এই অংশটি স্পষ্ট দেখানো যায়নি। মূল দলিল খুলুন।",
+    excerptUnclear: "এই অংশটি স্পষ্ট দেখানো যায়নি।",
     sourceFallbackTitle: "উৎসের দলিল",
-    conversationSourcesAction: "এই আলোচনার উৎস",
-    languageAuto: "স্বয়ং",
-    languageEn: "EN",
-    languageBn: "বাং",
-    languageBanglish: "বাংলিশ",
-    attach: "সংযুক্ত করুন",
-    voice: "ভয়েস ইনপুট",
     send: "পাঠান",
     disclaimer:
       "OmniAskAI ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য নিজে যাচাই করুন।",
-    unavailable: "মূল দলিলের লিংক নেই",
     you: "আপনি",
     close: "বন্ধ",
     startersLabel: "জিজ্ঞাসা করে দেখুন",

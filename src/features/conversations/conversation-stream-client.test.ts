@@ -12,13 +12,27 @@ function responseFrom(events: string[]): Response {
 function handlers() {
   return {
     onConversation: vi.fn(),
-    onToken: vi.fn(),
+    onProgress: vi.fn(),
     onFinal: vi.fn(),
     onError: vi.fn(),
   };
 }
 
 describe("readConversationTurnStream", () => {
+  it("passes on known steps and ignores unknown ones", async () => {
+    const callbacks = handlers();
+
+    await readConversationTurnStream(
+      responseFrom([
+        encodeSseEvent("progress", { step: "searching" }),
+        encodeSseEvent("progress", { step: "something_new" }),
+      ]),
+      callbacks,
+    );
+
+    expect(callbacks.onProgress.mock.calls).toEqual([["searching"]]);
+  });
+
   it("marks an explicit error before conversation creation as retryable", async () => {
     const callbacks = handlers();
 
@@ -31,7 +45,7 @@ describe("readConversationTurnStream", () => {
     expect(callbacks.onError).toHaveBeenCalledWith(true);
   });
 
-  it("marks an error after a continuation token as non-retryable", async () => {
+  it("keeps the conversation usable after an error that follows a continuation token", async () => {
     const callbacks = handlers();
 
     await readConversationTurnStream(
@@ -43,7 +57,7 @@ describe("readConversationTurnStream", () => {
     );
 
     expect(callbacks.onConversation).toHaveBeenCalledWith("sealed");
-    expect(callbacks.onError).toHaveBeenCalledWith(false);
+    expect(callbacks.onError).toHaveBeenCalledWith(true);
   });
 
   it("honors an explicit non-retryable error from the server", async () => {
@@ -59,11 +73,11 @@ describe("readConversationTurnStream", () => {
     expect(callbacks.onError).toHaveBeenCalledWith(false);
   });
 
-  it("treats an abruptly ended stream as ambiguous", async () => {
+  it("allows a retry after an abruptly ended stream", async () => {
     const callbacks = handlers();
 
     await readConversationTurnStream(responseFrom([]), callbacks);
 
-    expect(callbacks.onError).toHaveBeenCalledWith(false);
+    expect(callbacks.onError).toHaveBeenCalledWith(true);
   });
 });

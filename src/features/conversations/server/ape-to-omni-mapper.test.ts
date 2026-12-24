@@ -67,9 +67,7 @@ describe("mapApeDoneToFinal", () => {
       href: "https://nbr.gov.bd/guide",
       kind: "web",
       publisher: "nbr.gov.bd",
-      shortLabel: "nbr.gov.bd",
     });
-    expect(mapped.sources[1]?.year).toBeUndefined();
     expect(mapped.sources[1]?.publisher).not.toBe("example-search");
     expect(webCitation).not.toHaveProperty("chunk_id");
     expect(webCitation).not.toHaveProperty("document_id");
@@ -97,10 +95,59 @@ describe("mapApeDoneToFinal", () => {
     );
 
     expect(mapped.sources[0]?.publisher).toBeUndefined();
-    expect(mapped.sources[0]?.year).toBeUndefined();
-    expect(mapped.sources[0]?.locator).toBeUndefined();
+    expect(mapped.sources[0]?.edition).toBeUndefined();
+    expect(mapped.sources[0]?.page).toBeUndefined();
     expect(mapped.sources[0]?.excerpt).toBeUndefined();
     expect(mapped.sources[0]?.href).toBeUndefined();
+  });
+
+  it("carries edition, date, page and status, but not our collection note", () => {
+    const mapped = mapApeDoneToFinal(
+      "A short note.",
+      done({
+        citations: [
+          {
+            ...knowledgeCitation,
+            source_revision_label: "Finance Act 2025",
+            source_published_date: "2025-06-30",
+            source_lifecycle_status: "retired",
+          },
+          {
+            ...knowledgeCitation,
+            source_revision_label: "Captured 2026-12-13",
+            source_lifecycle_status: "active",
+          },
+        ],
+      }),
+      "answer-1",
+    );
+
+    expect(mapped.sources[0]).toMatchObject({
+      edition: "Finance Act 2025",
+      publishedDate: "2025-06-30",
+      page: 4,
+      retired: true,
+    });
+    expect(mapped.sources[1]?.edition).toBeUndefined();
+    expect(mapped.sources[1]?.retired).toBeUndefined();
+  });
+
+  it("passes on platform warnings once and marks a partial answer", () => {
+    const mapped = mapApeDoneToFinal(
+      "The rate is 10%. Check the year.",
+      done({
+        notices: [
+          { text: "No 2026 source was found." },
+          { text: "No 2026 source was found." },
+          { text: "Check the year." },
+        ],
+        terminal_outcome: { outcome: "partial" },
+      }),
+      "answer-1",
+    );
+
+    expect(mapped.notices).toEqual(["No 2026 source was found."]);
+    expect(mapped.partial).toBe(true);
   });
 
   it("classifies insufficient evidence from the reason field", () => {
