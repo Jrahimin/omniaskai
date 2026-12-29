@@ -82,6 +82,8 @@ export type ConversationCopy = {
   errorTitle: string;
   errorBody: string;
   retryableErrorBody: string;
+  limitTitle: string;
+  limitBody: string;
   tryAgain: string;
   closeSources: string;
   citationLabel: string;
@@ -166,6 +168,8 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
       "Something went wrong while preparing this reply. Start a new conversation, then ask again.",
     retryableErrorBody:
       "Something went wrong before the answer arrived. Try again, or start a new conversation.",
+    limitTitle: "You have reached the hourly question limit",
+    limitBody: "Please wait up to an hour, then try again. Your chat is still here.",
     tryAgain: "Try again",
     closeSources: "Close sources",
     citationLabel: "Source {n}: {title}",
@@ -277,6 +281,9 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
       "উত্তর তৈরি করতে গিয়ে সমস্যা হয়েছে। নতুন আলোচনা শুরু করে আবার জিজ্ঞাসা করুন।",
     retryableErrorBody:
       "উত্তর আসার আগে সমস্যা হয়েছে। আবার চেষ্টা করুন, অথবা নতুন আলোচনা শুরু করুন।",
+    limitTitle: "এই ঘণ্টার প্রশ্নের সীমা শেষ হয়েছে",
+    limitBody:
+      "সর্বোচ্চ এক ঘণ্টা পর আবার চেষ্টা করুন। আপনার আলোচনা এখানেই থাকবে।",
     tryAgain: "আবার চেষ্টা করুন",
     closeSources: "উৎস বন্ধ করুন",
     citationLabel: "উৎস {n}: {title}",

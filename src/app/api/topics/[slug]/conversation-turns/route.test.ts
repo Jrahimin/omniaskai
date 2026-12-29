@@ -15,12 +15,18 @@ const {
   persistCreatedApeConversation,
   completeTurnOperation,
   failTurnOperation,
+  takeQuestionAllowance,
 } = vi.hoisted(() => ({
   loadPublishedTopicExecution: vi.fn(),
   reserveConversationTurn: vi.fn(),
   persistCreatedApeConversation: vi.fn(),
   completeTurnOperation: vi.fn(),
   failTurnOperation: vi.fn(),
+  takeQuestionAllowance: vi.fn(),
+}));
+
+vi.mock("@/features/conversations/server/question-limit.server", () => ({
+  takeQuestionAllowance,
 }));
 
 vi.mock("@/features/topics/server/topic-catalog-read", () => ({
@@ -61,6 +67,8 @@ beforeEach(() => {
   persistCreatedApeConversation.mockReset();
   completeTurnOperation.mockReset();
   failTurnOperation.mockReset();
+  takeQuestionAllowance.mockReset();
+  takeQuestionAllowance.mockResolvedValue(true);
   loadPublishedTopicExecution.mockResolvedValue({
     topicId: "topic_income_tax",
     slug: "income-tax",
@@ -162,6 +170,21 @@ describe("POST /api/topics/[slug]/conversation-turns", () => {
     );
 
     expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(reserveConversationTurn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the visitor is over the limit", () => Promise.resolve(false), 429],
+    ["the limit cannot be read", () => Promise.reject(new Error("down")), 503],
+  ])("does not call APE when %s", async (_case, allowance, status) => {
+    takeQuestionAllowance.mockImplementation(allowance);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(routeRequest({ question: "What is taxable?" }), context());
+
+    expect(response.status).toBe(status);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(reserveConversationTurn).not.toHaveBeenCalled();
   });

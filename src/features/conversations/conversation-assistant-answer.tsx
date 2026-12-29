@@ -95,9 +95,15 @@ export function ConversationAssistantAnswer({
     return (
       <article className="workspace-answer-card workspace-answer-error">
         <AnswerIdentity createdAtLabel={createdAtLabel} />
-        <h2 className="mt-4 text-[1.02rem] font-semibold">{copy.errorTitle}</h2>
+        <h2 className="mt-4 text-[1.02rem] font-semibold">
+          {turn.limited ? copy.limitTitle : copy.errorTitle}
+        </h2>
         <p className="text-muted mt-1.5 text-[0.9rem] leading-relaxed">
-          {turn.retryable ? copy.retryableErrorBody : copy.errorBody}
+          {turn.limited
+            ? copy.limitBody
+            : turn.retryable
+              ? copy.retryableErrorBody
+              : copy.errorBody}
         </p>
         {!turn.retryable || onRetry ? (
           <button

@@ -41,7 +41,12 @@ export type WorkspaceSessionAction =
   | { type: "conversation"; operationId: string; continuationToken: string }
   | { type: "progress"; operationId: string; step: AnswerStep }
   | { type: "final"; operationId: string; payload: ConversationTurnFinal }
-  | { type: "error"; operationId: string; retryable: boolean }
+  | {
+      type: "error";
+      operationId: string;
+      retryable: boolean;
+      limited?: boolean;
+    }
   | { type: "stop" }
   | { type: "select-conversation"; conversationId: string }
   | { type: "new-conversation" }
@@ -104,7 +109,7 @@ export function workspaceSessionReducer(
         return state;
       }
 
-      return failInFlight(state, action.retryable);
+      return failInFlight(state, action.retryable, action.limited);
     case "stop":
       return stopInFlight(state);
     case "select-conversation":
@@ -248,6 +253,7 @@ function withoutRetriedExchange(
 function failInFlight(
   state: WorkspaceSessionState,
   retryable: boolean,
+  limited?: boolean,
 ): WorkspaceSessionState {
   if (!state.operationId || !state.inFlightAssistantId) {
     return {
@@ -266,6 +272,7 @@ function failInFlight(
       blocks: [],
       sourceIds: [],
       retryable,
+      limited,
     })),
     blockedConversationIds:
       !retryable && activeConversationId

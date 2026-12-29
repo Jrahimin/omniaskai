@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { loadPublishedTopicExecution } from "@/features/topics/server/topic-catalog-read";
 import { TopicCatalogUnavailableError } from "@/features/topics/server/topic-errors";
+import { takeQuestionAllowance } from "@/features/conversations/server/question-limit.server";
 import {
   isSameOriginRequest,
   readJsonBodyWithinLimit,
@@ -49,6 +50,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   if (!parsed) {
     return Response.json({ error: true }, { status: 400 });
+  }
+
+  try {
+    if (!(await takeQuestionAllowance(request))) {
+      return Response.json({ error: true }, { status: 429 });
+    }
+  } catch {
+    return Response.json({ error: true }, { status: 503 });
   }
 
   const encoder = new TextEncoder();

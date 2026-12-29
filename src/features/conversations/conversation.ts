@@ -53,6 +53,8 @@ export type AssistantTurn = {
   step?: AnswerStep;
   notices?: string[];
   retryable?: boolean;
+  /** The visitor has asked too many questions this hour. */
+  limited?: boolean;
   publicOperationId?: string;
 };
 

@@ -99,7 +99,9 @@ export function ConversationThread({
         {latestAnswer?.status === "pending"
           ? copy.answerSteps[latestAnswer.step ?? "understanding"]
           : latestAnswer?.status === "error"
-            ? copy.errorTitle
+            ? latestAnswer.limited
+              ? copy.limitTitle
+              : copy.errorTitle
             : copy.answerReady}
       </p>
       {turns.map((turn, index) => {

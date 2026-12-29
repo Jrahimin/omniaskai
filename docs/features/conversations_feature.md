@@ -33,6 +33,8 @@ Content-only publication preserves continuation. Remap or unpublish increments `
 
 If PostgreSQL fails before APE, the turn is retryable and APE is not called. If final persistence fails, the answer is still delivered without `operationId` and the failure is logged.
 
+One visitor can send 30 questions an hour (`server/question-limit.server.ts`). The next one gets HTTP 429 before any APE call, and the thread says to wait. Visitors are told apart by `X-Real-IP`, which nginx sets from Cloudflare's header; `deploy/omniaskai.nginx.conf` must be installed, or visitors would be counted by Cloudflare address instead. IPv6 is counted per /64. The count is kept under a keyed hash in the `rate_limit` table and deleted after the hour. Without the header (local development) there is no limit.
+
 A stopped or failed turn is recorded as `failed` or `unknown` and the conversation stays usable. The thread offers **Try again** for a failed turn; Stop returns the question to the composer. An expired running operation (beyond the 150s turn limit) becomes `unknown` and the next turn proceeds. Concurrent running operations are rejected.
 
 A conversation ends only when the platform returns 404 for it, or the topic is unpublished or remapped.

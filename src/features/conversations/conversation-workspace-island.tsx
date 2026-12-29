@@ -485,6 +485,7 @@ export function ConversationWorkspaceIsland({
             type: "error",
             operationId,
             retryable: response.status !== 404,
+            limited: response.status === 429,
           });
           return;
         }
