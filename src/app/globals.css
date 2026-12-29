@@ -1480,7 +1480,7 @@ html[lang="bn"] .landing-hero-title {
   .workspace-topic-band-inner { padding: 0.6rem 1rem 0.8rem; }
   .workspace-topic-band[data-intro="false"] .workspace-topic-band-inner { padding-block: 0.5rem; }
   .workspace-topic-utilities { gap: 0.4rem; }
-  .workspace-topic-band[data-intro="false"] .workspace-topic-breadcrumb li:not(:last-child) { display: none; }
+  .workspace-topic-breadcrumb li:not(:last-child) { display: none; }
   .workspace-topic-utilities .workspace-topic-about { padding: 0.2rem 0.23rem; }
   .workspace-topic-utilities .workspace-topic-about-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .workspace-topic-band-copy { max-width: 100%; }

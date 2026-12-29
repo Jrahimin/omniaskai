@@ -3,7 +3,7 @@
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 
 import type { TopicPresentation } from "@/features/topics/topic-presentation";
-import { authClient } from "@/lib/auth/auth-client";
+import { signInWithGoogle } from "@/lib/auth/auth-client";
 import type { Locale } from "@/lib/locale/locale";
 
 import type {
@@ -398,23 +398,7 @@ export function ConversationWorkspaceIsland({
 
   // Google returns to this page, where the tab still holds the chat.
   async function handleSignIn() {
-    const page = window.location.pathname;
-
-    try {
-      const { error } = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: page,
-        errorCallbackURL: page,
-      });
-      setSignInFailed(Boolean(error));
-    } catch {
-      setSignInFailed(true);
-    }
-  }
-
-  async function handleSignOut() {
-    await authClient.signOut().catch(() => undefined);
-    window.location.reload();
+    setSignInFailed(!(await signInWithGoogle()));
   }
 
   function handleStop() {
@@ -585,9 +569,6 @@ export function ConversationWorkspaceIsland({
         onExpand={() => setHistoryCollapsed(false)}
         showCollapse={showCollapse}
         collapsed={collapsed}
-        visitor={visitor}
-        onSignIn={handleSignIn}
-        onSignOut={handleSignOut}
       />
     );
   }
@@ -680,6 +661,7 @@ export function ConversationWorkspaceIsland({
         </aside>
 
         <ConversationTopicHeader
+          account={visitor}
           locale={locale}
           copy={copy}
           identity={identity}

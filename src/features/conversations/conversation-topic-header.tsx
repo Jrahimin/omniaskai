@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { AccountMenu, type Account } from "@/features/account/account-menu";
+
 import type { TopicPresentation } from "@/features/topics/topic-presentation";
 import { LanguageSwitch } from "@/lib/locale/language-switch";
 import type { Locale } from "@/lib/locale/locale";
@@ -23,6 +25,7 @@ type ConversationTopicHeaderProps = {
   presentation: TopicPresentation;
   opening: TopicOpening;
   showIntro: boolean;
+  account?: Account;
   onOpenHistory: () => void;
   onNewConversation: () => void;
   onOpenGuide: () => void;
@@ -35,6 +38,7 @@ export function ConversationTopicHeader({
   presentation,
   opening,
   showIntro,
+  account,
   onOpenHistory,
   onNewConversation,
   onOpenGuide,
@@ -97,6 +101,14 @@ export function ConversationTopicHeader({
           <div className="workspace-topic-utilities">
             {showIntro ? null : about}
             <LanguageSwitch locale={locale} ariaLabel={copy.languageSwitchAria} />
+            {account ? (
+              <AccountMenu
+                account={account}
+                locale={locale}
+                copy={copy}
+                buttonClassName="workspace-topic-icon-button"
+              />
+            ) : null}
             <button
               type="button"
               onClick={onNewConversation}

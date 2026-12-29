@@ -9,16 +9,20 @@ import { LandingHero } from "./landing-hero";
 import { LandingHowItWorks } from "./landing-how-it-works";
 import { LandingTopicGrid } from "./landing-topic-grid";
 import { SiteFooter } from "./site-footer";
+import type { Account } from "@/features/account/account-menu";
+
 import { SiteHeader } from "./site-header";
 
 type LandingPageProps = {
   locale: Locale;
+  account?: Account;
   topics: Topic[];
   unavailable?: boolean;
 };
 
 export function LandingPage({
   locale,
+  account,
   topics,
   unavailable = false,
 }: LandingPageProps) {
@@ -42,7 +46,7 @@ export function LandingPage({
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <SiteHeader locale={locale} copy={copy} />
+      <SiteHeader locale={locale} copy={copy} account={account} />
       <main id="main" tabIndex={-1} className="overflow-x-clip">
         <LandingHero copy={copy} />
         {unavailable ? (

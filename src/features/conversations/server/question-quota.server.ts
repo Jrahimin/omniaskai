@@ -93,6 +93,23 @@ export async function countQuestionsLeft(
   return Math.max(0, asker.dailyLimit - (row?.used ?? 0));
 }
 
+/** Who the home page header is for. Undefined if it cannot be told. */
+export async function describeAccount(
+  headers: Headers,
+): Promise<Omit<VisitorAccess, "questionsLeft"> | undefined> {
+  try {
+    const { user } = await identifyAsker(headers, undefined);
+    return {
+      name: user?.name,
+      signedIn: Boolean(user),
+      canSignIn: !user && isGoogleSignInConfigured(),
+      memberQuestionsPerDay: MEMBER_QUESTIONS_PER_DAY,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function describeVisitor(
   db: Pick<ReturnType<typeof getDatabase>, "select">,
   asker: Asker,

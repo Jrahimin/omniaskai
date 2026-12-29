@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
+import { describeAccount } from "@/features/conversations/server/question-quota.server";
 import { LandingPage } from "@/features/landing/landing-page";
 import { getLandingCopy } from "@/features/landing/get-landing-copy";
 import { getPublishedTopics } from "@/features/topics/get-published-topics";
@@ -33,5 +35,14 @@ export default async function HomePage() {
     unavailable = true;
   }
 
-  return <LandingPage locale={locale} topics={topics} unavailable={unavailable} />;
+  const account = await describeAccount(await headers());
+
+  return (
+    <LandingPage
+      locale={locale}
+      topics={topics}
+      unavailable={unavailable}
+      account={account}
+    />
+  );
 }

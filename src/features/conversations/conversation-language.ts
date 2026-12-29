@@ -100,6 +100,9 @@ export type ConversationCopy = {
   privacyLink: string;
   signInFailed: string;
   signOut: string;
+  signIn: string;
+  signInBenefit: string;
+  accountMenu: string;
   tryAgain: string;
   closeSources: string;
   citationLabel: string;
@@ -204,6 +207,9 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     privacyLink: "Privacy",
     signInFailed: "Google sign-in was not completed. You can try again.",
     signOut: "Sign out",
+    signIn: "Sign in",
+    signInBenefit: "Sign in to get {n} questions a day, free.",
+    accountMenu: "Your account",
     tryAgain: "Try again",
     closeSources: "Close sources",
     citationLabel: "Source {n}: {title}",
@@ -336,6 +342,9 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     privacyLink: "গোপনীয়তা নীতি",
     signInFailed: "Google সাইন ইন সম্পন্ন হয়নি। আবার চেষ্টা করতে পারেন।",
     signOut: "সাইন আউট",
+    signIn: "সাইন ইন",
+    signInBenefit: "সাইন ইন করলে প্রতিদিন {n}টি প্রশ্ন করতে পারবেন, বিনামূল্যে।",
+    accountMenu: "আপনার অ্যাকাউন্ট",
     tryAgain: "আবার চেষ্টা করুন",
     closeSources: "উৎস বন্ধ করুন",
     citationLabel: "উৎস {n}: {title}",

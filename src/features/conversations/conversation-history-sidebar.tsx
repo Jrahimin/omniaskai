@@ -1,12 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import type { Conversation, VisitorAccess } from "./conversation";
+import type { Conversation } from "./conversation";
 import type { ConversationCopy } from "./conversation-language";
 import {
   CollapseSidebarIcon,
   ExpandSidebarIcon,
-  GoogleIcon,
   PlusIcon,
   SearchIcon,
 } from "./conversation-icons";
@@ -27,9 +26,6 @@ type ConversationHistorySidebarProps = {
   onExpand?: () => void;
   collapsed?: boolean;
   showCollapse?: boolean;
-  visitor?: VisitorAccess;
-  onSignIn: () => void;
-  onSignOut: () => void;
 };
 
 export function ConversationHistorySidebar({
@@ -45,9 +41,6 @@ export function ConversationHistorySidebar({
   onExpand,
   collapsed = false,
   showCollapse = false,
-  visitor,
-  onSignIn,
-  onSignOut,
 }: ConversationHistorySidebarProps) {
   if (collapsed) {
     return (
@@ -170,27 +163,6 @@ export function ConversationHistorySidebar({
 
       <div className="mx-3 mb-3 px-1">
         <p className="text-muted text-[0.78rem] leading-relaxed">{copy.sessionNote}</p>
-        {visitor?.signedIn ? (
-          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#dfe4ef] pt-2.5 text-[0.78rem]">
-            <span className="min-w-0 truncate font-medium">{visitor.name}</span>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="text-muted hover:text-foreground shrink-0 cursor-pointer underline"
-            >
-              {copy.signOut}
-            </button>
-          </div>
-        ) : visitor?.canSignIn ? (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="workspace-google-button w-full justify-center"
-          >
-            <GoogleIcon className="size-4" />
-            {copy.continueWithGoogle}
-          </button>
-        ) : null}
       </div>
     </div>
   );
