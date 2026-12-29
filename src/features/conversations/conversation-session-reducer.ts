@@ -44,7 +44,9 @@ export type WorkspaceSessionAction =
   | { type: "error"; operationId: string; retryable: boolean }
   | { type: "stop" }
   | { type: "select-conversation"; conversationId: string }
-  | { type: "new-conversation" };
+  | { type: "new-conversation" }
+  /** A reload ends any answer that was still on its way. */
+  | { type: "restore"; session: WorkspaceSessionState };
 
 export function workspaceSessionReducer(
   state: WorkspaceSessionState,
@@ -90,7 +92,6 @@ export function workspaceSessionReducer(
           blocks: action.payload.blocks,
           sourceIds: action.payload.sourceIds,
           notices: action.payload.notices,
-          partial: action.payload.partial,
           retryable: undefined,
           publicOperationId: action.payload.operationId,
         })),
@@ -120,6 +121,8 @@ export function workspaceSessionReducer(
         operationId: null,
         inFlightAssistantId: null,
       };
+    case "restore":
+      return failInFlight(action.session, true);
     default:
       return state;
   }

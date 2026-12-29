@@ -8,7 +8,7 @@ import { isAssistantTurn, isUserTurn } from "./conversation";
 import { ConversationAssistantAnswer } from "./conversation-assistant-answer";
 import type { ConversationCopy } from "./conversation-language";
 import type { TopicOpening } from "./topic-opening";
-import { ChevronIcon, SparkSmallIcon } from "./conversation-icons";
+import { ChevronIcon } from "./conversation-icons";
 
 type ConversationThreadProps = {
   locale: Locale;
@@ -92,14 +92,6 @@ export function ConversationThread({
 
   const latest = turns.at(-1);
   const latestAnswer = latest && isAssistantTurn(latest) ? latest : undefined;
-  const asked = new Set(turns.filter(isUserTurn).map((turn) => turn.text));
-  const suggestions =
-    latestAnswer?.status === "grounded"
-      ? opening.cards
-          .map((card) => card.question)
-          .filter((question) => !asked.has(question))
-          .slice(0, 3)
-      : [];
 
   return (
     <div className="workspace-thread-inner mx-auto flex w-full max-w-[46rem] flex-col gap-5">
@@ -169,44 +161,9 @@ export function ConversationThread({
               onShare={() => onShare(turn)}
               onHelpful={(value) => onHelpful(turn.id, value)}
             />
-            {turn === latest && suggestions.length > 0 ? (
-              <FollowUps copy={copy} items={suggestions} onSelect={onAsk} />
-            ) : null}
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function FollowUps({
-  copy,
-  items,
-  onSelect,
-}: {
-  copy: ConversationCopy;
-  items: string[];
-  onSelect: (text: string) => void;
-}) {
-  return (
-    <div>
-      <p className="text-muted mb-1.5 px-0.5 text-[0.68rem] font-semibold tracking-wide uppercase">
-        {copy.exploreNext}
-      </p>
-      <ul className="flex flex-wrap gap-2">
-        {items.map((item) => (
-          <li key={item} className="max-w-full">
-            <button
-              type="button"
-              onClick={() => onSelect(item)}
-              className="workspace-starter-chip inline-flex max-w-full cursor-pointer items-start gap-1.5 px-3 py-2 text-left text-[0.8rem] leading-snug"
-            >
-              <SparkSmallIcon className="text-brand mt-0.5 size-3.5 shrink-0" />
-              <span>{item}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

@@ -126,10 +126,7 @@ export function ConversationAssistantAnswer({
         locale,
       )
     : undefined;
-  const notices = [
-    ...(turn.partial ? [copy.partialAnswer] : []),
-    ...(turn.notices ?? []),
-  ];
+  const notices = turn.notices ?? [];
 
   return (
     <article

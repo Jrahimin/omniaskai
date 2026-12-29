@@ -64,7 +64,6 @@ export type ConversationCopy = {
   helpfulUnavailable: string;
   copyAnswer: string;
   copied: string;
-  exploreNext: string;
   emptyTitle: string;
   emptyBody: string;
   taxOpeningTitle: string;
@@ -75,7 +74,6 @@ export type ConversationCopy = {
   answerSteps: Record<AnswerStep, string>;
   elapsedSeconds: string;
   answerReady: string;
-  partialAnswer: string;
   share: string;
   pageLabel: string;
   sourceRetired: string;
@@ -112,7 +110,7 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     searchLabel: "Search conversations",
     today: "Today",
     previous7Days: "Previous 7 days",
-    sessionNote: "Temporary conversation. Reloading this tab starts fresh.",
+    sessionNote: "Temporary conversation. Closing this tab starts fresh.",
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     openHistory: "Open conversations",
@@ -139,7 +137,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     helpfulUnavailable: "Feedback is not available for this answer.",
     copyAnswer: "Copy",
     copied: "Copied",
-    exploreNext: "Explore next",
     emptyTitle: "Ask about this topic",
     emptyBody:
       "Start with a question below. The answer stays next to the sources you can open.",
@@ -158,7 +155,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     },
     elapsedSeconds: "{n}s",
     answerReady: "Your answer is ready.",
-    partialAnswer: "This answer covers only part of your question.",
     share: "Share",
     pageLabel: "Page\u00a0{n}",
     sourceRetired: "This document is no longer current",
@@ -226,7 +222,7 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     searchLabel: "আলোচনা খুঁজুন",
     today: "আজ",
     previous7Days: "গত ৭ দিন",
-    sessionNote: "অস্থায়ী আলোচনা। এই ট্যাব রিলোড করলে নতুন করে শুরু হয়।",
+    sessionNote: "অস্থায়ী আলোচনা। এই ট্যাব বন্ধ করলে নতুন করে শুরু হয়।",
     collapseSidebar: "সাইডবার গুটিয়ে নিন",
     expandSidebar: "সাইডবার খুলুন",
     openHistory: "আলোচনা খুলুন",
@@ -252,7 +248,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     helpfulUnavailable: "এই উত্তরে মতামত দেওয়া যাচ্ছে না।",
     copyAnswer: "কপি",
     copied: "কপি হয়েছে",
-    exploreNext: "এরপর জানুন",
     emptyTitle: "এই বিষয়ে জিজ্ঞাসা করুন",
     emptyBody:
       "নিচের একটি প্রশ্ন দিয়ে শুরু করুন। উত্তরের পাশে খোলা যায় এমন উৎস থাকবে।",
@@ -271,7 +266,6 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     },
     elapsedSeconds: "{n} সে.",
     answerReady: "আপনার উত্তর তৈরি।",
-    partialAnswer: "এই উত্তরে আপনার প্রশ্নের একটি অংশই আছে।",
     share: "শেয়ার",
     pageLabel: "পৃষ্ঠা\u00a0{n}",
     sourceRetired: "এই দলিলটি এখন আর কার্যকর নয়",

@@ -14,7 +14,6 @@ export function mapApeDoneToFinal(
   const notices = [
     ...new Set((done.notices ?? []).map((notice) => present(notice?.text))),
   ].filter((text): text is string => Boolean(text) && !content.includes(text!));
-  const partial = done.terminal_outcome?.outcome === "partial";
 
   // A partial answer can carry a reason too; only one with nothing to cite is a refusal.
   if (done.insufficient_evidence_reason && done.citations.length === 0) {
@@ -36,7 +35,6 @@ export function mapApeDoneToFinal(
       sources: [],
       sourceIds: [],
       notices,
-      partial,
     };
   }
 
@@ -51,7 +49,6 @@ export function mapApeDoneToFinal(
     sources,
     sourceIds: sources.map((source) => source.id),
     notices,
-    partial,
   };
 }
 

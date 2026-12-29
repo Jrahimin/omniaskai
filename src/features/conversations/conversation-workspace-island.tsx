@@ -29,6 +29,7 @@ import {
   emptyWorkspaceSession,
   workspaceSessionReducer,
 } from "./conversation-session-reducer";
+import { loadSession, saveSession } from "./conversation-session-storage";
 import { ConversationSourcePanel } from "./conversation-source-panel";
 import { readConversationTurnStream } from "./conversation-stream-client";
 import { ConversationThread } from "./conversation-thread";
@@ -126,6 +127,23 @@ export function ConversationWorkspaceIsland({
       sheetMedia.removeEventListener("change", sync);
     };
   }, []);
+
+  // Read after the first paint, because the server cannot see the tab's storage.
+  useEffect(() => {
+    const saved = conversationEnabled
+      ? loadSession(workspace.topicSlug)
+      : undefined;
+
+    if (saved) {
+      dispatch({ type: "restore", session: saved });
+    }
+  }, [conversationEnabled, workspace.topicSlug]);
+
+  useEffect(() => {
+    if (conversationEnabled) {
+      saveSession(workspace.topicSlug, session);
+    }
+  }, [conversationEnabled, session, workspace.topicSlug]);
 
   useEffect(() => {
     return () => {

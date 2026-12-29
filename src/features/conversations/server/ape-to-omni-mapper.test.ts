@@ -118,7 +118,7 @@ describe("mapApeDoneToFinal", () => {
     expect(mapped.sources[1]?.retired).toBeUndefined();
   });
 
-  it("passes on platform warnings once and marks a partial answer", () => {
+  it("passes on platform warnings once", () => {
     const mapped = mapApeDoneToFinal(
       "The rate is 10%. Check the year.",
       done({
@@ -127,13 +127,11 @@ describe("mapApeDoneToFinal", () => {
           { text: "No 2026 source was found." },
           { text: "Check the year." },
         ],
-        terminal_outcome: { outcome: "partial" },
       }),
       "answer-1",
     );
 
     expect(mapped.notices).toEqual(["No 2026 source was found."]);
-    expect(mapped.partial).toBe(true);
   });
 
   it("classifies insufficient evidence from the reason field", () => {
@@ -192,13 +190,11 @@ describe("mapApeDoneToFinal", () => {
       done({
         citations: [knowledgeCitation],
         insufficient_evidence_reason: "request_deadline_exceeded",
-        terminal_outcome: { outcome: "partial" },
       }),
       "a",
     );
 
     expect(mapped.status).toBe("grounded");
-    expect(mapped.partial).toBe(true);
     expect(mapped.sourceIds).toEqual(["source:a:1"]);
   });
 

@@ -28,7 +28,6 @@ export type ApeDoneEvent = {
   insufficient_evidence_reason: string | null;
   /** Limitations the platform words in the language of the question. */
   notices?: { text: string }[] | null;
-  terminal_outcome?: { outcome: string } | null;
 };
 
 export type ApeTokenEvent = {

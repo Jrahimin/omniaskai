@@ -52,7 +52,6 @@ export type AssistantTurn = {
   /** Set while pending. */
   step?: AnswerStep;
   notices?: string[];
-  partial?: boolean;
   retryable?: boolean;
   publicOperationId?: string;
 };
@@ -75,7 +74,6 @@ export type ConversationTurnFinal = {
   sources: ConversationSource[];
   sourceIds: string[];
   notices: string[];
-  partial: boolean;
   operationId?: string;
 };
 

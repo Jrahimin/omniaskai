@@ -215,7 +215,7 @@ export const landingLanguage = {
         },
         {
           title: "This visit stays here",
-          body: "A conversation in this version stays in the browser tab. It is not saved to an account, and reloading starts fresh.",
+          body: "A conversation in this version stays in the browser tab. It is not saved to an account, and closing the tab starts fresh.",
         },
       ],
     },
@@ -274,7 +274,7 @@ export const landingLanguage = {
       ],
       storageTitle: "How conversations are kept",
       storageBody:
-        "There is no account yet. A conversation stays in this browser tab for the visit. Reloading or closing the tab clears the visible history. Nothing here is a saved research library.",
+        "There is no account yet. A conversation stays in this browser tab for the visit. Closing the tab clears the visible history. Nothing here is a saved research library.",
     },
 
     finalCta: {
@@ -381,7 +381,7 @@ export const landingLanguage = {
         },
         {
           title: "এই আলোচনা এই ট্যাবেই",
-          body: "এই সংস্করণে কথোপকথন ব্রাউজার ট্যাবে থাকে। অ্যাকাউন্টে সেভ হয় না, পাতা রিলোড করলে নতুন করে শুরু হয়।",
+          body: "এই সংস্করণে কথোপকথন ব্রাউজার ট্যাবে থাকে। অ্যাকাউন্টে সেভ হয় না, ট্যাব বন্ধ করলে নতুন করে শুরু হয়।",
         },
       ],
     },
@@ -439,7 +439,7 @@ export const landingLanguage = {
       ],
       storageTitle: "কথোপকথন কীভাবে থাকে",
       storageBody:
-        "এখনও অ্যাকাউন্ট নেই। কথোপকথন এই ব্রাউজার ট্যাবে, এই ভিজিটে থাকে। রিলোড বা ট্যাব বন্ধ করলে দেখা ইতিহাস চলে যায়। এটা সেভ করা গবেষণার সংগ্রহ নয়।",
+        "এখনও অ্যাকাউন্ট নেই। কথোপকথন এই ব্রাউজার ট্যাবে, এই ভিজিটে থাকে। ট্যাব বন্ধ করলে দেখা ইতিহাস চলে যায়। এটা সেভ করা গবেষণার সংগ্রহ নয়।",
     },
 
     finalCta: {

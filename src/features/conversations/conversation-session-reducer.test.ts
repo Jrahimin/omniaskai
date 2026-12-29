@@ -148,7 +148,6 @@ describe("workspaceSessionReducer", () => {
         sources: [],
         sourceIds: [],
         notices: [],
-        partial: false,
         operationId: "op-1",
       },
     });
@@ -169,7 +168,6 @@ describe("workspaceSessionReducer", () => {
         sources: [],
         sourceIds: [],
         notices: [],
-        partial: false,
       },
     });
     const assistant = final.conversations[0]?.turns[1] as AssistantTurn;
