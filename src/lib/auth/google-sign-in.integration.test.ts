@@ -98,6 +98,33 @@ describe("Google sign-in", () => {
     expect(session?.user).toMatchObject({ email: "reader@example.com", role: "user" });
   });
 
+  it("limits sign-in attempts per visitor, not for everyone together", async () => {
+    const attempt = async (address: string) =>
+      (
+        await getAuth().handler(
+          new Request(`${ORIGIN}/api/auth/sign-in/social`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              origin: ORIGIN,
+              // What Cloudflare and nginx send: a chain, plus the real address.
+              "x-forwarded-for": `${address}, 172.64.0.1`,
+              "x-real-ip": address,
+            },
+            body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+          }),
+        )
+      ).status;
+
+    const statuses = [];
+    for (let i = 0; i < 6; i += 1) {
+      statuses.push(await attempt("203.0.113.5"));
+    }
+
+    expect(statuses).toContain(429);
+    expect(await attempt("203.0.113.6")).toBe(200);
+  });
+
   it("never opens an admin account that has the same email", async () => {
     await createAdminAccount({ email: "ops@example.com", password: "correct-horse" });
     const { location, session } = await signInAs("ops@example.com");

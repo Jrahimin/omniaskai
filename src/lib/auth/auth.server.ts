@@ -126,6 +126,9 @@ function createAuth() {
       },
     },
     advanced: {
+      // nginx overwrites this with the visitor's own address. Without it every
+      // visitor shares one sign-in limit.
+      ipAddress: { ipAddressHeaders: ["x-real-ip"] },
       useSecureCookies: process.env.NODE_ENV === "production",
       defaultCookieAttributes: {
         httpOnly: true,
