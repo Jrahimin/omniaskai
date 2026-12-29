@@ -16,15 +16,15 @@
     "admin:create": "tsx --tsconfig tsconfig.scripts.json scripts/admin-create.ts"
   },
   "dependencies": {
-    "better-auth": "^1.7.4",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.2",
-    "next": "16.3.2",
+    "next": "16.5.3",
     "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
-    "sharp": "^0.35.4",
-    "zod": "^4.6.1"
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -35,7 +35,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
-    "eslint-config-next": "16.3.2",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^5",
