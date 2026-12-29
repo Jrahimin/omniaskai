@@ -1,7 +1,7 @@
 import type { TopicPresentation } from "@/features/topics/topic-presentation";
 import type { Locale } from "@/lib/locale/locale";
 
-import type { TopicWorkspace } from "./conversation";
+import type { TopicWorkspace, VisitorAccess } from "./conversation";
 import type {
   ConversationCopy,
   TopicIdentityCopy,
@@ -15,6 +15,8 @@ type ConversationWorkspaceProps = {
   presentation: TopicPresentation;
   workspace: TopicWorkspace;
   conversationEnabled?: boolean;
+  visitor?: VisitorAccess;
+  signInFailed?: boolean;
 };
 
 export function ConversationWorkspace({
@@ -24,6 +26,8 @@ export function ConversationWorkspace({
   presentation,
   workspace,
   conversationEnabled = true,
+  visitor,
+  signInFailed,
 }: ConversationWorkspaceProps) {
   return (
     <ConversationWorkspaceIsland
@@ -33,6 +37,8 @@ export function ConversationWorkspace({
       presentation={presentation}
       workspace={workspace}
       conversationEnabled={conversationEnabled}
+      visitor={visitor}
+      signInFailed={signInFailed}
     />
   );
 }

@@ -3,6 +3,7 @@ import type {
   AssistantTurn,
   ConversationSource,
   ConversationTurn,
+  VisitorAccess,
 } from "./conversation";
 import { isAssistantTurn, isUserTurn } from "./conversation";
 import { ConversationAssistantAnswer } from "./conversation-assistant-answer";
@@ -30,6 +31,8 @@ type ConversationThreadProps = {
   onAsk: (text: string) => void;
   onNewConversation: () => void;
   opening: TopicOpening;
+  visitor?: VisitorAccess;
+  onSignIn: () => void;
 };
 
 export function ConversationThread({
@@ -51,6 +54,8 @@ export function ConversationThread({
   onAsk,
   onNewConversation,
   opening,
+  visitor,
+  onSignIn,
 }: ConversationThreadProps) {
   if (turns.length === 0) {
     return (
@@ -99,9 +104,11 @@ export function ConversationThread({
         {latestAnswer?.status === "pending"
           ? copy.answerSteps[latestAnswer.step ?? "understanding"]
           : latestAnswer?.status === "error"
-            ? latestAnswer.limited
-              ? copy.limitTitle
-              : copy.errorTitle
+            ? latestAnswer.limit === "day"
+              ? copy.dayLimitTitle
+              : latestAnswer.limit === "hour"
+                ? copy.limitTitle
+                : copy.errorTitle
             : copy.answerReady}
       </p>
       {turns.map((turn, index) => {
@@ -156,6 +163,8 @@ export function ConversationThread({
                   ? () => onAsk(previous.text)
                   : undefined
               }
+              visitor={visitor}
+              onSignIn={onSignIn}
               onNewConversation={onNewConversation}
               onCitation={(sourceId) => onCitation(turn.id, sourceId)}
               onOpenSources={() => onOpenSources(turn.id)}

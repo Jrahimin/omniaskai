@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createAdminAccount } from "@/features/admin/create-admin-account";
+import { getAdminSession } from "@/features/admin/require-admin-session";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDatabase } from "@/lib/db/database";
 import { authSession, authUser } from "@/lib/db/schema";
@@ -10,6 +11,13 @@ import {
   preparePostgresForIntegrationTests,
   resetProductTables,
 } from "@/lib/db/postgres-test-database";
+
+const request = vi.hoisted(() => ({ cookie: "" }));
+
+vi.mock("next/headers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/headers")>()),
+  headers: async () => new Headers({ cookie: request.cookie }),
+}));
 
 const ORIGIN = "http://localhost:3011";
 
@@ -191,6 +199,25 @@ describe("admin auth", () => {
       }
     }
     expect(throttled).toBe(true);
+  });
+
+  it("ends admin access eight hours after sign-in", async () => {
+    await resetProductTables();
+    await createAdminAccount({
+      email: "ops@example.com",
+      password: "correct-horse",
+    });
+    const signIn = await getAuth().api.signInEmail({
+      body: { email: "ops@example.com", password: "correct-horse" },
+      asResponse: true,
+    });
+    request.cookie = signIn.headers.get("set-cookie") ?? "";
+    expect(await getAdminSession()).toMatchObject({ role: "admin" });
+
+    await getDatabase()
+      .update(authSession)
+      .set({ createdAt: new Date(Date.now() - 8 * 60 * 60 * 1000 - 1_000) });
+    expect(await getAdminSession()).toBeNull();
   });
 
   it("refuses operator access after the stored admin role is revoked", async () => {

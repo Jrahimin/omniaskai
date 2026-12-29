@@ -31,6 +31,7 @@ import {
   topic,
 } from "@/lib/db/schema";
 
+const ASKER = { id: "user:tester", dailyLimit: 100 };
 const PROJECT_ONE = "660e8400-e29b-41d4-a716-446655440001";
 const PROJECT_TWO = "660e8400-e29b-41d4-a716-446655440002";
 const APE_CONVERSATION_ID = "880e8400-e29b-41d4-a716-446655440003";
@@ -97,7 +98,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
   it("preserves continuation across content-only publication and invalidates after remap or unpublish", async () => {
     const execution = await publishedExecution();
-    const reserved = await reserveConversationTurn({ topic: execution });
+    const reserved = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await persistCreatedApeConversation({
       conversationReferenceId: reserved.conversationReferenceId,
       apeConversationId: APE_CONVERSATION_ID,
@@ -134,6 +135,7 @@ describe.sequential("conversation lifecycle persistence", () => {
     const afterContent = await loadPublishedTopicExecution("income-tax");
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: afterContent!,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
@@ -176,6 +178,7 @@ describe.sequential("conversation lifecycle persistence", () => {
     const afterRemap = await loadPublishedTopicExecution("income-tax");
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: afterRemap!,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
@@ -194,7 +197,7 @@ describe.sequential("conversation lifecycle persistence", () => {
       readProject: validReadProject,
     });
     const history = await loadPublishedTopicExecution("bangladesh-history");
-    const historyTurn = await reserveConversationTurn({ topic: history! });
+    const historyTurn = await reserveConversationTurn({ asker: ASKER, topic: history! });
     await persistCreatedApeConversation({
       conversationReferenceId: historyTurn.conversationReferenceId,
       apeConversationId: "880e8400-e29b-41d4-a716-446655440004",
@@ -210,6 +213,7 @@ describe.sequential("conversation lifecycle persistence", () => {
     });
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: {
           ...history!,
           conversationEpoch: historyTopic[0]!.conversationEpoch + 1,
@@ -221,7 +225,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
   it("rejects a second running operation on the same conversation", async () => {
     const execution = await publishedExecution();
-    const first = await reserveConversationTurn({ topic: execution });
+    const first = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await persistCreatedApeConversation({
       conversationReferenceId: first.conversationReferenceId,
       apeConversationId: APE_CONVERSATION_ID,
@@ -229,6 +233,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: execution,
         conversationReferenceId: first.conversationReferenceId,
       }),
@@ -237,7 +242,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
   it("treats an expired running operation as unknown and accepts the next turn", async () => {
     const execution = await publishedExecution();
-    const reserved = await reserveConversationTurn({ topic: execution });
+    const reserved = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await persistCreatedApeConversation({
       conversationReferenceId: reserved.conversationReferenceId,
       apeConversationId: APE_CONVERSATION_ID,
@@ -252,6 +257,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: execution,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
@@ -297,7 +303,7 @@ describe.sequential("conversation lifecycle persistence", () => {
       expectedVersion: current[0]!.version,
     });
 
-    await expect(reserveConversationTurn({ topic: execution })).rejects.toBeInstanceOf(
+    await expect(reserveConversationTurn({ asker: ASKER, topic: execution })).rejects.toBeInstanceOf(
       ConversationBlockedError,
     );
 
@@ -307,7 +313,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
   it("continues after a failed turn while the conversation is open", async () => {
     const execution = await publishedExecution();
-    const reserved = await reserveConversationTurn({ topic: execution });
+    const reserved = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await persistCreatedApeConversation({
       conversationReferenceId: reserved.conversationReferenceId,
       apeConversationId: APE_CONVERSATION_ID,
@@ -321,6 +327,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
     await expect(
       reserveConversationTurn({
+        asker: ASKER,
         topic: execution,
         conversationReferenceId: reserved.conversationReferenceId,
       }),
@@ -331,7 +338,7 @@ describe.sequential("conversation lifecycle persistence", () => {
 
   it("refuses to persist an APE conversation id after a blocked failure", async () => {
     const execution = await publishedExecution();
-    const reserved = await reserveConversationTurn({ topic: execution });
+    const reserved = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await failTurnOperation({
       conversationReferenceId: reserved.conversationReferenceId,
       operationId: reserved.operationId,

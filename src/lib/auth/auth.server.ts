@@ -14,7 +14,11 @@ import {
   authVerification,
 } from "@/lib/db/schema";
 
-import { getAppOrigin, getBetterAuthSecret } from "./auth-env";
+import {
+  getAppOrigin,
+  getBetterAuthSecret,
+  getGoogleCredentials,
+} from "./auth-env";
 
 const ADMIN_PLUGIN_PATHS = [
   "/admin/create-user",
@@ -54,6 +58,9 @@ const UNUSED_ACCOUNT_PATHS = [
   "/list-accounts",
   "/unlink-account",
   "/link-social",
+  "/get-access-token",
+  "/refresh-token",
+  "/account-info",
 ] as const;
 
 const globalForAuth = globalThis as {
@@ -61,6 +68,8 @@ const globalForAuth = globalThis as {
 };
 
 function createAuth() {
+  const google = getGoogleCredentials();
+
   return betterAuth({
     appName: "OmniAskAI",
     baseURL: getAppOrigin(),
@@ -82,8 +91,12 @@ function createAuth() {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    socialProviders: google
+      ? { google: { ...google, prompt: "select_account" } }
+      : {},
     session: {
-      expiresIn: 8 * 60 * 60,
+      // For visitors; getAdminSession ends an admin's after eight hours.
+      expiresIn: 30 * 24 * 60 * 60,
       disableSessionRefresh: true,
       cookieCache: {
         enabled: false,

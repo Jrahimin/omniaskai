@@ -84,6 +84,22 @@ export type ConversationCopy = {
   retryableErrorBody: string;
   limitTitle: string;
   limitBody: string;
+  guestLimitTitle: string;
+  guestLimitBody: string;
+  dayLimitTitle: string;
+  dayLimitBody: string;
+  dayReadyTitle: string;
+  dayReadyBody: string;
+  sendQuestion: string;
+  questionsLeft: string;
+  questionLeftOne: string;
+  signInForMore: string;
+  continueWithGoogle: string;
+  signInAgreement: string;
+  termsLink: string;
+  privacyLink: string;
+  signInFailed: string;
+  signOut: string;
   tryAgain: string;
   closeSources: string;
   citationLabel: string;
@@ -170,6 +186,24 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
       "Something went wrong before the answer arrived. Try again, or start a new conversation.",
     limitTitle: "You have reached the hourly question limit",
     limitBody: "Please wait up to an hour, then try again. Your chat is still here.",
+    guestLimitTitle: "You have used today's free questions",
+    guestLimitBody:
+      "Sign in to get {n} questions a day, free. Your chat and this question will still be here.",
+    dayLimitTitle: "You have used today's questions",
+    dayLimitBody:
+      "You can ask again after midnight, Bangladesh time. Keep this tab open to keep your chat.",
+    dayReadyTitle: "You can continue now",
+    dayReadyBody: "Your question is ready to send.",
+    sendQuestion: "Send my question",
+    questionsLeft: "{n} questions left today",
+    questionLeftOne: "{n} question left today",
+    signInForMore: "Sign in for more",
+    continueWithGoogle: "Continue with Google",
+    signInAgreement: "By continuing, you agree to our",
+    termsLink: "Terms",
+    privacyLink: "Privacy",
+    signInFailed: "Google sign-in was not completed. You can try again.",
+    signOut: "Sign out",
     tryAgain: "Try again",
     closeSources: "Close sources",
     citationLabel: "Source {n}: {title}",
@@ -284,6 +318,24 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     limitTitle: "এই ঘণ্টার প্রশ্নের সীমা শেষ হয়েছে",
     limitBody:
       "সর্বোচ্চ এক ঘণ্টা পর আবার চেষ্টা করুন। আপনার আলোচনা এখানেই থাকবে।",
+    guestLimitTitle: "আজকের বিনামূল্যের প্রশ্ন শেষ হয়েছে",
+    guestLimitBody:
+      "সাইন ইন করলে প্রতিদিন {n}টি প্রশ্ন বিনামূল্যে করতে পারবেন। আপনার আলোচনা ও এই প্রশ্নটি এখানেই থাকবে।",
+    dayLimitTitle: "আজকের প্রশ্ন শেষ হয়েছে",
+    dayLimitBody:
+      "বাংলাদেশ সময় রাত ১২টার পর আবার প্রশ্ন করতে পারবেন। আলোচনা রাখতে এই ট্যাবটি খোলা রাখুন।",
+    dayReadyTitle: "এখন আবার প্রশ্ন করতে পারবেন",
+    dayReadyBody: "আপনার প্রশ্নটি পাঠানোর জন্য তৈরি।",
+    sendQuestion: "প্রশ্নটি পাঠান",
+    questionsLeft: "আজ আর {n}টি প্রশ্ন করা যাবে",
+    questionLeftOne: "আজ আর {n}টি প্রশ্ন করা যাবে",
+    signInForMore: "আরও প্রশ্নের জন্য সাইন ইন করুন",
+    continueWithGoogle: "Google দিয়ে সাইন ইন করুন",
+    signInAgreement: "এগিয়ে গেলে আপনি আমাদের শর্ত ও নীতিতে সম্মত হচ্ছেন:",
+    termsLink: "ব্যবহারের শর্ত",
+    privacyLink: "গোপনীয়তা নীতি",
+    signInFailed: "Google সাইন ইন সম্পন্ন হয়নি। আবার চেষ্টা করতে পারেন।",
+    signOut: "সাইন আউট",
     tryAgain: "আবার চেষ্টা করুন",
     closeSources: "উৎস বন্ধ করুন",
     citationLabel: "উৎস {n}: {title}",

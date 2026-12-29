@@ -2,6 +2,7 @@ import {
   ANSWER_STEPS,
   type AnswerStep,
   type ConversationTurnFinal,
+  type QuestionLimit,
 } from "./conversation";
 import { readDecodedSse } from "./conversation-sse";
 
@@ -9,7 +10,7 @@ export type BrowserTurnHandlers = {
   onConversation: (continuationToken: string) => void;
   onProgress: (step: AnswerStep) => void;
   onFinal: (payload: ConversationTurnFinal) => void;
-  onError: (retryable: boolean) => void;
+  onError: (retryable: boolean, limit?: QuestionLimit) => void;
 };
 
 export async function readConversationTurnStream(
@@ -73,6 +74,9 @@ export async function readConversationTurnStream(
         // Only an explicit server answer ends the conversation.
         handlers.onError(
           !(isRecord(frame.data) && frame.data.retryable === false),
+          isRecord(frame.data) && frame.data.code === "daily_limit"
+            ? "day"
+            : undefined,
         );
       }
     },

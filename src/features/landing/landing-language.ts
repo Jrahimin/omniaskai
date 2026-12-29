@@ -123,6 +123,8 @@ export type LandingCopy = {
     opensInNewTab: string;
     sources: string;
     operator: string;
+    privacy: string;
+    terms: string;
   };
 };
 
@@ -215,7 +217,7 @@ export const landingLanguage = {
         },
         {
           title: "This visit stays here",
-          body: "A conversation in this version stays in the browser tab. It is not saved to an account, and closing the tab starts fresh.",
+          body: "A conversation in this version stays in the browser tab. Closing the tab starts fresh, even if you are signed in.",
         },
       ],
     },
@@ -274,7 +276,7 @@ export const landingLanguage = {
       ],
       storageTitle: "How conversations are kept",
       storageBody:
-        "There is no account yet. A conversation stays in this browser tab for the visit. Closing the tab clears the visible history. Nothing here is a saved research library.",
+        "You can ask without an account; signing in only gives you more questions a day. A conversation stays in this browser tab for the visit, and closing the tab clears the visible history. The privacy page says what we keep.",
     },
 
     finalCta: {
@@ -291,6 +293,8 @@ export const landingLanguage = {
       opensInNewTab: "Opens in a new tab",
       sources: "Sources & coverage",
       operator: "Operated by",
+      privacy: "Privacy",
+      terms: "Terms",
     },
   },
 
@@ -381,7 +385,7 @@ export const landingLanguage = {
         },
         {
           title: "এই আলোচনা এই ট্যাবেই",
-          body: "এই সংস্করণে কথোপকথন ব্রাউজার ট্যাবে থাকে। অ্যাকাউন্টে সেভ হয় না, ট্যাব বন্ধ করলে নতুন করে শুরু হয়।",
+          body: "এই সংস্করণে কথোপকথন ব্রাউজার ট্যাবে থাকে। সাইন ইন করা থাকলেও ট্যাব বন্ধ করলে নতুন করে শুরু হয়।",
         },
       ],
     },
@@ -439,7 +443,7 @@ export const landingLanguage = {
       ],
       storageTitle: "কথোপকথন কীভাবে থাকে",
       storageBody:
-        "এখনও অ্যাকাউন্ট নেই। কথোপকথন এই ব্রাউজার ট্যাবে, এই ভিজিটে থাকে। ট্যাব বন্ধ করলে দেখা ইতিহাস চলে যায়। এটা সেভ করা গবেষণার সংগ্রহ নয়।",
+        "অ্যাকাউন্ট ছাড়াই প্রশ্ন করা যায়; সাইন ইন করলে শুধু দিনে বেশি প্রশ্ন করা যায়। কথোপকথন এই ব্রাউজার ট্যাবে, এই ভিজিটে থাকে। ট্যাব বন্ধ করলে দেখা ইতিহাস চলে যায়। আমরা কী তথ্য রাখি, তা গোপনীয়তা নীতিতে বলা আছে।",
     },
 
     finalCta: {
@@ -456,6 +460,8 @@ export const landingLanguage = {
       opensInNewTab: "নতুন ট্যাবে খুলবে",
       sources: "উৎস ও পরিধি",
       operator: "পরিচালনায়",
+      privacy: "গোপনীয়তা নীতি",
+      terms: "ব্যবহারের শর্ত",
     },
   },
 } satisfies Record<"en" | "bn", LandingCopy>;

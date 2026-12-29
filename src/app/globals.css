@@ -835,6 +835,26 @@ html[lang="bn"] .landing-hero-title {
   cursor: pointer;
 }
 
+.workspace-google-button {
+  display: inline-flex;
+  min-height: 2.6rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  border: 1px solid #c9cedb;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0 1.15rem;
+  color: #1f2430;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.workspace-google-button:hover {
+  background: #f6f7fb;
+}
+
 .workspace-answer-retry:hover {
   background: var(--workspace-accent-ink);
 }

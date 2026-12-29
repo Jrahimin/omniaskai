@@ -223,6 +223,7 @@ export const conversationTurnOperation = pgTable(
       "grounded" | "completed" | "insufficient" | "error" | null
     >(),
     apeAssistantMessageId: uuid("ape_assistant_message_id"),
+    askerId: text("asker_id"),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }).notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
   },
@@ -250,6 +251,9 @@ export const conversationTurnOperation = pgTable(
       table.conversationId,
       table.sequence,
     ),
+    index("conversation_turn_operation_asker_started_idx")
+      .on(table.askerId, table.startedAt)
+      .where(sql`${table.askerId} IS NOT NULL`),
   ],
 );
 

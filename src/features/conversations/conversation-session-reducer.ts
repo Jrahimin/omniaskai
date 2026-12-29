@@ -5,6 +5,7 @@ import type {
   ConversationSource,
   ConversationTurn,
   ConversationTurnFinal,
+  QuestionLimit,
 } from "./conversation";
 import { isAssistantTurn, isUserTurn, mergeConversationSources } from "./conversation";
 
@@ -45,7 +46,7 @@ export type WorkspaceSessionAction =
       type: "error";
       operationId: string;
       retryable: boolean;
-      limited?: boolean;
+      limit?: QuestionLimit;
     }
   | { type: "stop" }
   | { type: "select-conversation"; conversationId: string }
@@ -109,7 +110,7 @@ export function workspaceSessionReducer(
         return state;
       }
 
-      return failInFlight(state, action.retryable, action.limited);
+      return failInFlight(state, action.retryable, action.limit);
     case "stop":
       return stopInFlight(state);
     case "select-conversation":
@@ -253,7 +254,7 @@ function withoutRetriedExchange(
 function failInFlight(
   state: WorkspaceSessionState,
   retryable: boolean,
-  limited?: boolean,
+  limit?: QuestionLimit,
 ): WorkspaceSessionState {
   if (!state.operationId || !state.inFlightAssistantId) {
     return {
@@ -272,7 +273,7 @@ function failInFlight(
       blocks: [],
       sourceIds: [],
       retryable,
-      limited,
+      limit,
     })),
     blockedConversationIds:
       !retryable && activeConversationId

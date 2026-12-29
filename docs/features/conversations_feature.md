@@ -25,7 +25,7 @@ The browser POSTs `{ question, continuationToken? }` to `/api/topics/[slug]/conv
 3. Reserve the reference and a running operation **before** calling APE
 4. Persist a newly created APE conversation id before the first message
 5. Relay `progress` steps (`understanding`, `searching`, `writing`, `checking`), then send the finished answer once in `final`, which may include a public `operationId`
-6. Errors carry `{ retryable, code }` (`retryable` | `start_new` | `unavailable`)
+6. Errors carry `{ retryable, code }` (`retryable` | `start_new` | `daily_limit` | `unavailable`)
 
 APE project and conversation UUIDs never appear in public payloads. The sealed token contains the local conversation-reference ID, topic ID, and expiry.
 
@@ -33,7 +33,17 @@ Content-only publication preserves continuation. Remap or unpublish increments `
 
 If PostgreSQL fails before APE, the turn is retryable and APE is not called. If final persistence fails, the answer is still delivered without `operationId` and the failure is logged.
 
-One visitor can send 30 questions an hour (`server/question-limit.server.ts`). The next one gets HTTP 429 before any APE call, and the thread says to wait. Visitors are told apart by `X-Real-IP`, which nginx sets from Cloudflare's header; `deploy/omniaskai.nginx.conf` must be installed, or visitors would be counted by Cloudflare address instead. IPv6 is counted per /64. The count is kept under a keyed hash in the `rate_limit` table and deleted after the hour. Without the header (local development) there is no limit.
+## Daily questions
+
+A guest gets 5 answered questions a day and a signed-in visitor 20 (`server/question-quota.server.ts`). The day starts at midnight in Bangladesh. Each `conversation_turn_operation` stores `asker_id`: `user:<id>`, or `guest:<id>` from the `omniaskai_guest` cookie, which ends with the day. Only answered questions, and ones still being answered, are counted; failed and stopped ones are free. Clearing the cookie gives a guest a new day's questions, which the hourly limit below caps.
+
+The check runs in the reservation, under the topic lock. A refused question streams `error` with code `daily_limit` before any APE call. The thread then offers Google sign-in to a guest, or says to come back after midnight. Google returns to the same page, where the tab still holds the chat, and the refused question can be sent with one tap. `final.questionsLeft` drives the "questions left" line, shown from 2 left.
+
+Sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with `<APP_ORIGIN>/api/auth/callback/google` as the redirect URI. Without them the guest limit still applies and no sign-in is offered. `/privacy` and `/terms` describe what is kept; update `src/features/legal/legal-language.ts` when that changes.
+
+## Hourly limit
+
+Against abuse, one guest address or one account can send 30 questions an hour (`server/question-limit.server.ts`). The next one gets HTTP 429 before any APE call, and the thread says to wait. Guests are told apart by `X-Real-IP`, which nginx sets from Cloudflare's header; `deploy/omniaskai.nginx.conf` must be installed, or visitors would be counted by Cloudflare address instead. IPv6 is counted per /64. The count is kept under a keyed hash in the `rate_limit` table and deleted after the hour. Without the header (local development) there is no limit.
 
 A stopped or failed turn is recorded as `failed` or `unknown` and the conversation stays usable. The thread offers **Try again** for a failed turn; Stop returns the question to the composer. An expired running operation (beyond the 150s turn limit) becomes `unknown` and the next turn proceeds. Concurrent running operations are rejected.
 

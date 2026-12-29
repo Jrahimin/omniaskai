@@ -1,6 +1,6 @@
 # Admin
 
-Internal operator surface at `/admin`. Superadmin accounts are created with the bootstrap command. There is no public signup and no account-management UI.
+Internal operator surface at `/admin`. Superadmin accounts are created with the bootstrap command. Visitors can sign in with Google for more daily questions; they get the `user` role and no admin access. There is no account-management UI.
 
 ```text
 Bootstrap account
@@ -18,7 +18,7 @@ npm run admin:create -- --email ops@example.com --password <password>
 
 Password can be omitted for a non-echoing terminal prompt (typing, paste, Ctrl+C cancel, and raw-mode restore). The command uses Better Auth hashing, never prints secrets, and refuses to overwrite an existing email.
 
-Sessions are database-backed, HttpOnly, SameSite, eight hours, and checked on every protected read, action, upload, and transcript load. The stored `admin` role is the only Superadmin capability.
+Sessions are database-backed, HttpOnly, SameSite, and checked on every protected read, action, upload, and transcript load. A session lasts 30 days for a visitor, but admin access ends eight hours after sign-in. The stored `admin` role is the only Superadmin capability. Accounts are not linked, so an admin's email cannot be used for Google sign-in.
 
 ## Topics
 

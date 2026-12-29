@@ -6,6 +6,7 @@ import { sealConversationToken } from "@/features/conversations/server/ape-conve
 import {
   ConversationBusyError,
   ConversationPersistenceError,
+  DailyQuotaReachedError,
 } from "@/features/conversations/server/conversation-turn-persistence";
 import { TopicCatalogUnavailableError } from "@/features/topics/server/topic-errors";
 
@@ -16,6 +17,7 @@ const {
   completeTurnOperation,
   failTurnOperation,
   takeQuestionAllowance,
+  identifyAsker,
 } = vi.hoisted(() => ({
   loadPublishedTopicExecution: vi.fn(),
   reserveConversationTurn: vi.fn(),
@@ -23,10 +25,18 @@ const {
   completeTurnOperation: vi.fn(),
   failTurnOperation: vi.fn(),
   takeQuestionAllowance: vi.fn(),
+  identifyAsker: vi.fn(),
 }));
 
 vi.mock("@/features/conversations/server/question-limit.server", () => ({
   takeQuestionAllowance,
+}));
+
+vi.mock("@/features/conversations/server/question-quota.server", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/conversations/server/question-quota.server")
+  >()),
+  identifyAsker,
 }));
 
 vi.mock("@/features/topics/server/topic-catalog-read", () => ({
@@ -56,6 +66,7 @@ const TOKEN_KEY_HEX = "11".repeat(32);
 const PROJECT_ID = "660e8400-e29b-41d4-a716-446655440001";
 const APE_CONVERSATION_ID = "880e8400-e29b-41d4-a716-446655440003";
 const REFERENCE_ID = "990e8400-e29b-41d4-a716-446655440099";
+const GUEST_ID = "bb0e8400-e29b-41d4-a716-446655440077";
 const OPERATION_ID = "aa0e8400-e29b-41d4-a716-446655440088";
 
 beforeEach(() => {
@@ -69,6 +80,12 @@ beforeEach(() => {
   failTurnOperation.mockReset();
   takeQuestionAllowance.mockReset();
   takeQuestionAllowance.mockResolvedValue(true);
+  identifyAsker.mockReset();
+  identifyAsker.mockResolvedValue({
+    id: `guest:${GUEST_ID}`,
+    dailyLimit: 5,
+    guestId: GUEST_ID,
+  });
   loadPublishedTopicExecution.mockResolvedValue({
     topicId: "topic_income_tax",
     slug: "income-tax",
@@ -81,6 +98,7 @@ beforeEach(() => {
     operationId: OPERATION_ID,
     apeConversationId: null,
     apeProjectId: PROJECT_ID,
+    questionsLeft: 4,
   });
   persistCreatedApeConversation.mockResolvedValue(undefined);
   completeTurnOperation.mockResolvedValue("recorded");
@@ -201,6 +219,20 @@ describe("POST /api/topics/[slug]/conversation-turns", () => {
 
     expect(response.status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stops at the daily limit without calling APE, and remembers the guest", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    reserveConversationTurn.mockRejectedValue(new DailyQuotaReachedError());
+
+    const response = await POST(routeRequest({ question: "Question" }), context());
+
+    expect(await response.text()).toContain('"code":"daily_limit"');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get("set-cookie")).toMatch(
+      new RegExp(`omniaskai_guest=${GUEST_ID}.*HttpOnly`, "i"),
+    );
   });
 
   it("does not call APE when PostgreSQL reservation fails", async () => {

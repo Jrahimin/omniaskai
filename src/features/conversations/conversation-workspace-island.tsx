@@ -3,12 +3,14 @@
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 
 import type { TopicPresentation } from "@/features/topics/topic-presentation";
+import { authClient } from "@/lib/auth/auth-client";
 import type { Locale } from "@/lib/locale/locale";
 
 import type {
   AssistantTurn,
   ConversationTurn,
   TopicWorkspace,
+  VisitorAccess,
 } from "./conversation";
 import {
   collectAnswerText,
@@ -20,6 +22,7 @@ import {
 import { ConversationComposer } from "./conversation-composer";
 import {
   formatEvidenceCounts,
+  formatLocalizedCount,
   resolveWorkspaceGuide,
 } from "./conversation-guide";
 import { ConversationHistorySidebar } from "./conversation-history-sidebar";
@@ -40,6 +43,8 @@ import { resolveTopicOpening } from "./topic-opening";
 
 const CRAMPED_QUERY = "(max-width: 899px)";
 const SHEET_QUERY = "(max-width: 639px)";
+// Say nothing about limits until they are close.
+const QUESTIONS_LEFT_NOTICE = 2;
 const EMPTY_TURNS: ConversationTurn[] = [];
 
 type ConversationWorkspaceIslandProps = {
@@ -49,6 +54,9 @@ type ConversationWorkspaceIslandProps = {
   presentation: TopicPresentation;
   workspace: TopicWorkspace;
   conversationEnabled?: boolean;
+  /** Left out in the admin preview. */
+  visitor?: VisitorAccess;
+  signInFailed?: boolean;
 };
 
 export function ConversationWorkspaceIsland({
@@ -58,6 +66,8 @@ export function ConversationWorkspaceIsland({
   presentation,
   workspace,
   conversationEnabled = true,
+  visitor: initialVisitor,
+  signInFailed: initialSignInFailed = false,
 }: ConversationWorkspaceIslandProps) {
   const guideTitleId = useId();
   const railSearchId = useId();
@@ -76,6 +86,11 @@ export function ConversationWorkspaceIsland({
     workspaceSessionReducer,
     emptyWorkspaceSession,
   );
+  const [questionsLeft, setQuestionsLeft] = useState(
+    initialVisitor?.questionsLeft ?? 0,
+  );
+  const [signInFailed, setSignInFailed] = useState(initialSignInFailed);
+  const visitor = initialVisitor && { ...initialVisitor, questionsLeft };
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [sourceTab, setSourceTab] = useState<"answer" | "conversation">(
@@ -381,6 +396,27 @@ export function ConversationWorkspaceIsland({
       .catch(() => undefined);
   }
 
+  // Google returns to this page, where the tab still holds the chat.
+  async function handleSignIn() {
+    const page = window.location.pathname;
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: page,
+        errorCallbackURL: page,
+      });
+      setSignInFailed(Boolean(error));
+    } catch {
+      setSignInFailed(true);
+    }
+  }
+
+  async function handleSignOut() {
+    await authClient.signOut().catch(() => undefined);
+    window.location.reload();
+  }
+
   function handleStop() {
     const conversation = session.conversations.find(
       (item) => item.id === session.activeConversationId,
@@ -485,7 +521,7 @@ export function ConversationWorkspaceIsland({
             type: "error",
             operationId,
             retryable: response.status !== 404,
-            limited: response.status === 429,
+            limit: response.status === 429 ? "hour" : undefined,
           });
           return;
         }
@@ -505,9 +541,17 @@ export function ConversationWorkspaceIsland({
             },
             onFinal: (payload) => {
               dispatch({ type: "final", operationId, payload });
+
+              if (payload.questionsLeft !== undefined) {
+                setQuestionsLeft(payload.questionsLeft);
+              }
             },
-            onError: (retryable) => {
-              dispatch({ type: "error", operationId, retryable });
+            onError: (retryable, limit) => {
+              dispatch({ type: "error", operationId, retryable, limit });
+
+              if (limit === "day") {
+                setQuestionsLeft(0);
+              }
             },
           },
           abort.signal,
@@ -541,6 +585,9 @@ export function ConversationWorkspaceIsland({
         onExpand={() => setHistoryCollapsed(false)}
         showCollapse={showCollapse}
         collapsed={collapsed}
+        visitor={visitor}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
       />
     );
   }
@@ -568,12 +615,48 @@ export function ConversationWorkspaceIsland({
     );
   }
 
+  function renderComposerNote() {
+    if (signInFailed) {
+      return copy.signInFailed;
+    }
+
+    if (
+      !visitor ||
+      visitor.questionsLeft === 0 ||
+      visitor.questionsLeft > QUESTIONS_LEFT_NOTICE
+    ) {
+      return null;
+    }
+
+    return (
+      <>
+        {(visitor.questionsLeft === 1
+          ? copy.questionLeftOne
+          : copy.questionsLeft
+        ).replace("{n}", formatLocalizedCount(visitor.questionsLeft, locale))}
+        {visitor.canSignIn ? (
+          <>
+            {" · "}
+            <button
+              type="button"
+              onClick={handleSignIn}
+              className="text-foreground cursor-pointer font-medium underline"
+            >
+              {copy.signInForMore}
+            </button>
+          </>
+        ) : null}
+      </>
+    );
+  }
+
   function renderComposer() {
     return (
       <ConversationComposer
         copy={copy}
         placeholder={identity.composerPlaceholder}
         disclaimer={opening.disclaimer}
+        note={renderComposerNote()}
         value={draft}
         disabled={!conversationEnabled || activeConversationBlocked}
         busy={pending}
@@ -622,6 +705,8 @@ export function ConversationWorkspaceIsland({
                 turns={turns}
                 catalog={session.sources}
                 opening={opening}
+                visitor={visitor}
+                onSignIn={handleSignIn}
                 activeAnswerId={activeAnswer?.id ?? null}
                 selectedSourceId={selectedSourceId}
                 helpfulByAnswer={helpfulByAnswer}

@@ -15,11 +15,13 @@ import type { PublishedTopicExecution } from "@/features/topics/server/topic-cat
 import { getAppOrigin } from "@/lib/auth/auth-env";
 import {
   ConversationBlockedError,
+  DailyQuotaReachedError,
   completeTurnOperation,
   failTurnOperation,
   persistCreatedApeConversation,
   reserveConversationTurn,
 } from "./conversation-turn-persistence";
+import type { Asker } from "./question-quota.server";
 
 const MAX_QUESTION_LENGTH = 8000;
 const MAX_CONTINUATION_TOKEN_LENGTH = 1024;
@@ -145,6 +147,7 @@ export function isSameOriginRequest(request: Request): boolean {
 
 export async function streamTopicConversationTurn(input: {
   topic: PublishedTopicExecution;
+  asker: Asker;
   question: string;
   continuationToken?: string;
   signal: AbortSignal;
@@ -194,6 +197,7 @@ export async function streamTopicConversationTurn(input: {
   try {
     reserved = await reserveConversationTurn({
       topic,
+      asker: input.asker,
       conversationReferenceId,
     });
   } catch (error) {
@@ -202,7 +206,13 @@ export async function streamTopicConversationTurn(input: {
       data:
         error instanceof ConversationBlockedError
           ? { retryable: false, code: "start_new" }
-          : { retryable: true, code: "retryable" },
+          : {
+              retryable: true,
+              code:
+                error instanceof DailyQuotaReachedError
+                  ? "daily_limit"
+                  : "retryable",
+            },
     });
     return;
   }
@@ -247,7 +257,14 @@ export async function streamTopicConversationTurn(input: {
         }),
     },
     emit: (event) => {
-      emit(event);
+      emit(
+        event.event === "final"
+          ? {
+              ...event,
+              data: { ...event.data, questionsLeft: reserved.questionsLeft },
+            }
+          : event,
+      );
     },
   });
 }

@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import { getAuth } from "@/lib/auth/auth.server";
 
+const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
+
 export class AdminUnauthorizedError extends Error {
   constructor(message = "Admin authentication is required.") {
     super(message);
@@ -27,6 +29,10 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   }
 
   if (session.user.role !== "admin") {
+    return null;
+  }
+
+  if (Date.now() - session.session.createdAt.getTime() > ADMIN_SESSION_MS) {
     return null;
   }
 

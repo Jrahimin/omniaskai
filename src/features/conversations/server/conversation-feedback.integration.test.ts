@@ -17,6 +17,7 @@ import {
   resetProductTables,
 } from "@/lib/db/postgres-test-database";
 
+const ASKER = { id: "user:tester", dailyLimit: 100 };
 const PROJECT_ONE = "660e8400-e29b-41d4-a716-446655440001";
 const PROJECT_TWO = "660e8400-e29b-41d4-a716-446655440002";
 const APE_CONVERSATION_ID = "880e8400-e29b-41d4-a716-446655440003";
@@ -76,7 +77,7 @@ describe.sequential("answer feedback and inspection", () => {
       throw new Error("missing execution");
     }
 
-    const reserved = await reserveConversationTurn({ topic: execution });
+    const reserved = await reserveConversationTurn({ asker: ASKER, topic: execution });
     await persistCreatedApeConversation({
       conversationReferenceId: reserved.conversationReferenceId,
       apeConversationId: APE_CONVERSATION_ID,

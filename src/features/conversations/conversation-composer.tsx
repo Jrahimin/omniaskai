@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import type { ConversationCopy } from "./conversation-language";
 import { SendIcon } from "./conversation-icons";
@@ -9,6 +9,8 @@ type ConversationComposerProps = {
   copy: ConversationCopy;
   placeholder: string;
   disclaimer: string;
+  /** Shown above the box, such as how many questions are left. */
+  note?: ReactNode;
   value: string;
   disabled?: boolean;
   busy?: boolean;
@@ -21,6 +23,7 @@ export function ConversationComposer({
   copy,
   placeholder,
   disclaimer,
+  note,
   value,
   disabled = false,
   busy = false,
@@ -44,6 +47,11 @@ export function ConversationComposer({
 
   return (
     <div className="workspace-composer-dock">
+      {note ? (
+        <p className="text-muted mx-auto mb-1.5 max-w-[46rem] text-center text-[0.78rem]">
+          {note}
+        </p>
+      ) : null}
       <form
         onSubmit={(event) => {
           event.preventDefault();

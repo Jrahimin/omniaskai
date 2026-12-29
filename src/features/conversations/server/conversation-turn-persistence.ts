@@ -10,6 +10,7 @@ import {
 import { newId } from "@/features/topics/server/topic-catalog-read";
 import type { PublishedTopicExecution } from "@/features/topics/server/topic-catalog-read";
 import { APE_REQUEST_TIMEOUT_MS } from "./ape-api-client.server";
+import { countQuestionsLeft, type Asker } from "./question-quota.server";
 
 export const STREAM_DEADLINE_MS = APE_REQUEST_TIMEOUT_MS;
 
@@ -27,6 +28,13 @@ export class ConversationBlockedError extends Error {
   }
 }
 
+export class DailyQuotaReachedError extends Error {
+  constructor() {
+    super("Today's questions are used up.");
+    this.name = "DailyQuotaReachedError";
+  }
+}
+
 export class ConversationPersistenceError extends Error {
   constructor(message: string) {
     super(message);
@@ -39,6 +47,8 @@ export type ReservedConversationTurn = {
   operationId: string;
   apeConversationId: string | null;
   apeProjectId: string;
+  /** Left today once this question is answered. */
+  questionsLeft: number;
 };
 
 type Database = ReturnType<typeof getDatabase>;
@@ -47,10 +57,12 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ReserveOutcome =
   | { status: "reserved"; value: ReservedConversationTurn }
   | { status: "busy" }
-  | { status: "blocked" };
+  | { status: "blocked" }
+  | { status: "quota" };
 
 export async function reserveConversationTurn(input: {
   topic: PublishedTopicExecution;
+  asker: Asker;
   conversationReferenceId?: string;
 }): Promise<ReservedConversationTurn> {
   const db = getDatabase();
@@ -62,6 +74,13 @@ export async function reserveConversationTurn(input: {
 
       if (!publication) {
         return { status: "blocked" };
+      }
+
+      // The topic lock above keeps questions sent together from being miscounted.
+      const available = await countQuestionsLeft(tx, input.asker, now);
+
+      if (available === 0) {
+        return { status: "quota" };
       }
 
       if (!input.conversationReferenceId) {
@@ -87,6 +106,7 @@ export async function reserveConversationTurn(input: {
           state: "running",
           resultClassification: null,
           apeAssistantMessageId: null,
+          askerId: input.asker.id,
           startedAt: now,
           finishedAt: null,
         });
@@ -98,6 +118,7 @@ export async function reserveConversationTurn(input: {
             operationId,
             apeConversationId: null,
             apeProjectId: publication.apeProjectId,
+            questionsLeft: available - 1,
           },
         };
       }
@@ -174,6 +195,7 @@ export async function reserveConversationTurn(input: {
           state: "running",
           resultClassification: null,
           apeAssistantMessageId: null,
+          askerId: input.asker.id,
           startedAt: now,
           finishedAt: null,
         });
@@ -197,6 +219,7 @@ export async function reserveConversationTurn(input: {
           operationId,
           apeConversationId: reference.capturedApeConversationId,
           apeProjectId: reference.capturedApeProjectId,
+          questionsLeft: available - 1,
         },
       };
     });
@@ -209,11 +232,16 @@ export async function reserveConversationTurn(input: {
       throw new ConversationBusyError();
     }
 
+    if (outcome.status === "quota") {
+      throw new DailyQuotaReachedError();
+    }
+
     throw new ConversationBlockedError();
   } catch (error) {
     if (
       error instanceof ConversationBlockedError ||
-      error instanceof ConversationBusyError
+      error instanceof ConversationBusyError ||
+      error instanceof DailyQuotaReachedError
     ) {
       throw error;
     }

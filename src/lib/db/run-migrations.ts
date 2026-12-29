@@ -10,6 +10,7 @@ import { schemaMigration } from "./schema";
 export const MIGRATION_FILES = [
   "0001_phase2_product_foundation.sql",
   "0002_phase2_admin_feedback.sql",
+  "0003_daily_question_quota.sql",
 ] as const;
 
 export function loadLocalEnvFiles(): void {

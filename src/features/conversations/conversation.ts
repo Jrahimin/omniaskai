@@ -43,6 +43,8 @@ export type AssistantStatus =
   | "error"
   | "pending";
 
+export type QuestionLimit = "hour" | "day";
+
 export type AssistantTurn = {
   id: string;
   role: "assistant";
@@ -53,8 +55,8 @@ export type AssistantTurn = {
   step?: AnswerStep;
   notices?: string[];
   retryable?: boolean;
-  /** The visitor has asked too many questions this hour. */
-  limited?: boolean;
+  /** The visitor has used up the hour or the day. */
+  limit?: QuestionLimit;
   publicOperationId?: string;
 };
 
@@ -77,6 +79,15 @@ export type ConversationTurnFinal = {
   sourceIds: string[];
   notices: string[];
   operationId?: string;
+  questionsLeft?: number;
+};
+
+export type VisitorAccess = {
+  signedIn: boolean;
+  name?: string;
+  canSignIn: boolean;
+  questionsLeft: number;
+  memberQuestionsPerDay: number;
 };
 
 export type TopicWorkspace = {

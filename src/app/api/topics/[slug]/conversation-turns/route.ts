@@ -1,8 +1,13 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { loadPublishedTopicExecution } from "@/features/topics/server/topic-catalog-read";
 import { TopicCatalogUnavailableError } from "@/features/topics/server/topic-errors";
 import { takeQuestionAllowance } from "@/features/conversations/server/question-limit.server";
+import {
+  GUEST_COOKIE,
+  endOfDhakaDay,
+  identifyAsker,
+} from "@/features/conversations/server/question-quota.server";
 import {
   isSameOriginRequest,
   readJsonBodyWithinLimit,
@@ -52,8 +57,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return Response.json({ error: true }, { status: 400 });
   }
 
+  let asker: Awaited<ReturnType<typeof identifyAsker>>;
+
   try {
-    if (!(await takeQuestionAllowance(request))) {
+    asker = await identifyAsker(
+      request.headers,
+      request.cookies.get(GUEST_COOKIE)?.value,
+    );
+
+    if (!(await takeQuestionAllowance(request, asker.user?.id))) {
       return Response.json({ error: true }, { status: 429 });
     }
   } catch {
@@ -70,6 +82,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       try {
         await streamTopicConversationTurn({
           topic,
+          asker,
           question: parsed.question,
           continuationToken: parsed.continuationToken,
           signal: request.signal,
@@ -85,7 +98,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     },
   });
 
-  return new Response(stream, {
+  const response = new NextResponse(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
@@ -93,4 +106,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       "X-Accel-Buffering": "no",
     },
   });
+
+  if (asker.guestId) {
+    response.cookies.set(GUEST_COOKIE, asker.guestId, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      expires: endOfDhakaDay(new Date()),
+    });
+  }
+
+  return response;
 }

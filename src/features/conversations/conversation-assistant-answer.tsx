@@ -9,6 +9,7 @@ import type {
   AnswerStep,
   AssistantTurn,
   ConversationSource,
+  VisitorAccess,
 } from "./conversation";
 import {
   ANSWER_STEPS,
@@ -16,6 +17,7 @@ import {
   sourceById,
   sourcesForIds,
 } from "./conversation";
+import { ConversationDailyLimit } from "./conversation-daily-limit";
 import {
   formatEvidenceCounts,
   formatLocalizedCount,
@@ -51,6 +53,8 @@ type ConversationAssistantAnswerProps = {
   onOpenSources: () => void;
   /** Set only on the latest turn, so an older failure cannot be replayed. */
   onRetry?: () => void;
+  visitor?: VisitorAccess;
+  onSignIn: () => void;
   onNewConversation: () => void;
   onCopy: () => void;
   onShare: () => void;
@@ -72,6 +76,8 @@ export function ConversationAssistantAnswer({
   onCitation,
   onOpenSources,
   onRetry,
+  visitor,
+  onSignIn,
   onNewConversation,
   onCopy,
   onShare,
@@ -91,15 +97,30 @@ export function ConversationAssistantAnswer({
     );
   }
 
+  if (turn.status === "error" && turn.limit === "day" && visitor) {
+    return (
+      <article className="workspace-answer-card">
+        <AnswerIdentity createdAtLabel={createdAtLabel} />
+        <ConversationDailyLimit
+          locale={locale}
+          copy={copy}
+          visitor={visitor}
+          onSignIn={onSignIn}
+          onRetry={onRetry}
+        />
+      </article>
+    );
+  }
+
   if (turn.status === "error") {
     return (
       <article className="workspace-answer-card workspace-answer-error">
         <AnswerIdentity createdAtLabel={createdAtLabel} />
         <h2 className="mt-4 text-[1.02rem] font-semibold">
-          {turn.limited ? copy.limitTitle : copy.errorTitle}
+          {turn.limit ? copy.limitTitle : copy.errorTitle}
         </h2>
         <p className="text-muted mt-1.5 text-[0.9rem] leading-relaxed">
-          {turn.limited
+          {turn.limit
             ? copy.limitBody
             : turn.retryable
               ? copy.retryableErrorBody

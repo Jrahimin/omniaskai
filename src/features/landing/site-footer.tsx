@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 import type { LandingCopy } from "./landing-language";
 import { ArrowRightIcon } from "./landing-icons";
@@ -49,7 +50,15 @@ export function SiteFooter({ copy }: SiteFooterProps) {
         </div>
 
         <div className="text-muted mt-5 flex flex-col gap-2 border-t border-[#dfe4ef] pt-3.5 text-[0.78rem] min-[800px]:flex-row min-[800px]:items-center min-[800px]:justify-between">
-          <p>{footer.copyright} OmniAskAI</p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{footer.copyright} OmniAskAI</span>
+            <Link href="/privacy" className="hover:text-foreground hover:underline">
+              {footer.privacy}
+            </Link>
+            <Link href="/terms" className="hover:text-foreground hover:underline">
+              {footer.terms}
+            </Link>
+          </p>
           <p>
             {footer.operator}{" "}
             <a

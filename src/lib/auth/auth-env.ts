@@ -19,6 +19,18 @@ export function getAppOrigin(): string {
   return origin;
 }
 
+/** Visitors can sign in once both values are set; until then they stay guests. */
+export function getGoogleCredentials() {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+export function isGoogleSignInConfigured(): boolean {
+  return getGoogleCredentials() !== undefined;
+}
+
 export function getBetterAuthSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET?.trim();
 
