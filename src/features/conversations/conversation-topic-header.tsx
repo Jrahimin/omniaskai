@@ -104,7 +104,6 @@ export function ConversationTopicHeader({
             {account ? (
               <AccountMenu
                 account={account}
-                locale={locale}
                 copy={copy}
                 buttonClassName="workspace-topic-icon-button"
               />

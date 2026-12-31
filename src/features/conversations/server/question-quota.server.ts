@@ -96,14 +96,13 @@ export async function countQuestionsLeft(
 /** Who the home page header is for. Undefined if it cannot be told. */
 export async function describeAccount(
   headers: Headers,
-): Promise<Omit<VisitorAccess, "questionsLeft"> | undefined> {
+): Promise<Pick<VisitorAccess, "signedIn" | "name" | "canSignIn"> | undefined> {
   try {
     const { user } = await identifyAsker(headers, undefined);
     return {
       name: user?.name,
       signedIn: Boolean(user),
       canSignIn: !user && isGoogleSignInConfigured(),
-      memberQuestionsPerDay: MEMBER_QUESTIONS_PER_DAY,
     };
   } catch {
     return undefined;

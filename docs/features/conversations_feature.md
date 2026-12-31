@@ -39,7 +39,7 @@ A guest gets 5 answered questions a day and a signed-in visitor 20 (`server/ques
 
 The check runs in the reservation, under the topic lock. A refused question streams `error` with code `daily_limit` before any APE call. The thread then offers Google sign-in to a guest, or says to come back after midnight. Google returns to the same page, where the tab still holds the chat, and the refused question can be sent with one tap. `final.questionsLeft` drives the "questions left" line, shown from 2 left.
 
-Sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with `<APP_ORIGIN>/api/auth/callback/google` as the redirect URI. Without them the guest limit still applies and no sign-in is offered. A **Sign in** button at the top right of the home and topic pages (`features/account/account-menu.tsx`) opens the same sign-in without waiting for the limit. Once signed in it shows the visitor's initial, with their name and **Sign out**.
+Sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with `<APP_ORIGIN>/api/auth/callback/google` as the redirect URI. Without them the guest limit still applies and no sign-in is offered. A **Sign in with Google** button at the top right of the home and topic pages (`features/account/account-menu.tsx`) goes straight to Google; narrow screens shorten the label to **Sign in**. Once signed in it shows the visitor's initial, with their name and **Sign out**.
 
 `/privacy` and `/terms` describe what is kept; update `src/features/legal/legal-language.ts` when that changes.
 

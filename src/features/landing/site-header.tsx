@@ -58,7 +58,6 @@ export function SiteHeader({ locale, copy, account }: SiteHeaderProps) {
           {account ? (
             <AccountMenu
               account={account}
-              locale={locale}
               copy={getConversationCopy(locale)}
               buttonClassName="border border-[#c9cedb] bg-white hover:bg-[#f6f7fb]"
             />

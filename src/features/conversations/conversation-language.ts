@@ -101,7 +101,7 @@ export type ConversationCopy = {
   signInFailed: string;
   signOut: string;
   signIn: string;
-  signInBenefit: string;
+  signInWithGoogle: string;
   accountMenu: string;
   tryAgain: string;
   closeSources: string;
@@ -208,7 +208,7 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     signInFailed: "Google sign-in was not completed. You can try again.",
     signOut: "Sign out",
     signIn: "Sign in",
-    signInBenefit: "Sign in to get {n} questions a day, free.",
+    signInWithGoogle: "Sign in with Google",
     accountMenu: "Your account",
     tryAgain: "Try again",
     closeSources: "Close sources",
@@ -343,7 +343,7 @@ export const conversationLanguage: Record<Locale, ConversationCopy> = {
     signInFailed: "Google সাইন ইন সম্পন্ন হয়নি। আবার চেষ্টা করতে পারেন।",
     signOut: "সাইন আউট",
     signIn: "সাইন ইন",
-    signInBenefit: "সাইন ইন করলে প্রতিদিন {n}টি প্রশ্ন করতে পারবেন, বিনামূল্যে।",
+    signInWithGoogle: "Google দিয়ে সাইন ইন",
     accountMenu: "আপনার অ্যাকাউন্ট",
     tryAgain: "আবার চেষ্টা করুন",
     closeSources: "উৎস বন্ধ করুন",
